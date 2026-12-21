@@ -1,4 +1,4 @@
-# AlmaSnap (v0.1.2)
+# AlmaSnap (v0.1.3)
 
 **English** | [简体中文](README_CN.md)
 

@@ -2,7 +2,7 @@
 
 All notable changes to AlmaSnap will be documented in this file.
 
-## [Unreleased]
+## [v0.1.3] - 2026-12-21
 
 ### Changed
 - **Default pin-from-clipboard hotkey**: Changed the default shortcut from `⌥⇧V` to `⌥⌘V`.

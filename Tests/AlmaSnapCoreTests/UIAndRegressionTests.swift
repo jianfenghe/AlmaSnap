@@ -1452,7 +1452,7 @@ final class UIAndRegressionTests: XCTestCase {
     func testAboutWindowMetadataAvatarAndController() {
         _ = NSApplication.shared
 
-        XCTAssertEqual(AboutMetadata.formattedVersion(), "v0.1.2")
+        XCTAssertEqual(AboutMetadata.formattedVersion(), "v0.1.3")
         XCTAssertEqual(AboutMetadata.primaryAuthor, "zafda")
         XCTAssertEqual(AboutMetadata.primaryAuthorSubtitle, "开源作者 · GitHub @zafda")
         XCTAssertEqual(

@@ -1,4 +1,4 @@
-# AlmaSnap — macOS 截图小工具（v0.1.2）
+# AlmaSnap — macOS 截图小工具（v0.1.3）
 
 [English](README.md) | **简体中文**
 
@@ -94,7 +94,7 @@ swift test            # 单元测试（几何、多屏坐标、标注渲染与�
 - [`docs/SPEC.md`](docs/SPEC.md) — 功能与交互规格
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 模块结构、坐标契约与工程约束
 - [`docs/TESTING.md`](docs/TESTING.md) — 测试套件覆盖与 E2E 验证指南
-- [`docs/TODO.md`](docs/TODO.md) — v0.1.2+ 待办事项与边界优化清单
+- [`docs/TODO.md`](docs/TODO.md) — v0.1.3+ 待办事项与边界优化清单
 - [`CHANGELOG.md`](CHANGELOG.md) — 版本发布记录
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — 贡献指南与本地开发签名说明
 

@@ -1,4 +1,4 @@
-# AlmaSnap 测试与验证指南（v0.1.2）
+# AlmaSnap 测试与验证指南（v0.1.3）
 
 ## 单元测试（SwiftPM）
 

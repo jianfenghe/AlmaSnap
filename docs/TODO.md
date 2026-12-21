@@ -1,4 +1,4 @@
-# AlmaSnap 待办事项（v0.1.2+）
+# AlmaSnap 待办事项（v0.1.3+）
 
 记录 v0.1.1 封板代码审计中发现、为保证封板稳定性而延后到后续版本处理的边界 Bug 与体验改进项。
 
@@ -51,7 +51,7 @@
 
 - [ ] **支持 Intel Mac（Universal 通用二进制，macOS 14+）**
   - 位置：`scripts/build_app.sh`、`README.md`、`README_CN.md`、`docs/SPEC.md`
-  - 现状：`v0.1.2` 默认仅使用宿主架构构建（Apple Silicon `arm64`），暂不面向 Intel Mac 分发。源码层面已全量使用 Swift + 系统原生框架，无架构条件编译或 Apple Silicon 专属依赖。
+  - 现状：`v0.1.3` 默认仅使用宿主架构构建（Apple Silicon `arm64`），暂不面向 Intel Mac 分发。源码层面已全量使用 Swift + 系统原生框架，无架构条件编译或 Apple Silicon 专属依赖。
   - 改动方案：
     - 保持最低部署版本 `macOS 14.0`（覆盖可升级 macOS 14 Sonoma 及以上的 Intel Mac，无需降级 `SCScreenshotManager` 等 API；若未来需支持 macOS 12/13 老款 Intel 机，再单独评估截图与 SwiftUI API 降级）。
     - 将 `scripts/build_app.sh` 的编译与产物路径改为双架构 Universal 构建：`swift build -c release --arch arm64 --arch x86_64` 与 `swift build -c release --arch arm64 --arch x86_64 --show-bin-path`（可提供环境变量开关以便开发期仅编单架构提速），并在打包后通过 `lipo -info dist/AlmaSnap.app/Contents/MacOS/AlmaSnap` 校验包含 `x86_64 arm64`，再统一执行 `codesign`。

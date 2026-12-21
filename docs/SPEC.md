@@ -1,4 +1,4 @@
-# AlmaSnap 产品规格（v0.1.2）
+# AlmaSnap 产品规格（v0.1.3）
 
 专注轻量原生体验的 macOS 菜单栏截图、标注、贴图与离线 OCR 工具。
 
@@ -54,8 +54,8 @@
 - 贴图 Pin：无边框浮动窗口显示最终图，浮在最上层，支持拖动、边角拖拽等比缩放、滚轮/双指缩放与悬停关闭按钮；双击/Esc 关闭，右键菜单：复制 / 保存 / 关闭；多屏截屏时保留已有贴图与投影。
 - OCR：Vision `VNRecognizeTextRequest`（accurate, rev3, zh-Hans+en-US, usesLanguageCorrection, automaticallyDetectsLanguage），**先裁到选区**，长边 >2000 降采样，默认通过独立 `--ocr-worker` 子进程运行以在识别完成后即时回收模型内存。结果窗为左图右文双栏对照窗（左图缩放/点击文本框复制单行，右栏可编辑/合并换行/复制全部）。
 
-## 非目标（v0.1.2 不做）
-录屏、滚动长截图、云上传、翻译、贴图旋转、Intel Mac（`x86_64`，`v0.1.2` 默认仅构建 Apple Silicon `arm64`，Universal 通用包规划详见 [`docs/TODO.md`](TODO.md)）。
+## 非目标（v0.1.3 不做）
+录屏、滚动长截图、云上传、翻译、贴图旋转、Intel Mac（`x86_64`，`v0.1.3` 默认仅构建 Apple Silicon `arm64`，Universal 通用包规划详见 [`docs/TODO.md`](TODO.md)）。
 
 ## 平台与系统要求
 - 最低部署 macOS 14.0（支持 Swift 6.2+ 工具链完成 `swift build` 与 `swift test`）。

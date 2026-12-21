@@ -4,7 +4,7 @@ import SwiftUI
 /// Metadata and resource helpers for the AlmaSnap About window.
 public enum AboutMetadata {
     public static let appName = "AlmaSnap"
-    public static let fallbackVersion = "0.1.2"
+    public static let fallbackVersion = "0.1.3"
     public static let tagline = "轻量原生 macOS 截图、标注与 OCR 工具"
     public static let primaryAuthor = "zafda"
     public static let primaryAuthorSubtitle = "开源作者 · GitHub @zafda"
