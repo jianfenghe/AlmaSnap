@@ -1,0 +1,133 @@
+name: Release
+
+on:
+  # Automatically build and publish whenever a version tag (e.g. v0.1.3) is pushed.
+  push:
+    tags:
+      - "v*"
+  # Also allow manually publishing (or re-running) an existing tag from the Actions tab.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to build and publish (e.g. v0.1.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Resolve Release Tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag '$TAG'. Expected format like v0.1.3."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: $TAG"
+
+      - name: Checkout Tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Verify Info.plist Version
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)"
+          BASE_TAG="${RELEASE_TAG%%-*}"
+          if [ "v${PLIST_VERSION}" != "${BASE_TAG}" ]; then
+            echo "::error::Tag ${RELEASE_TAG} does not match Resources/Info.plist CFBundleShortVersionString (${PLIST_VERSION})."
+            exit 1
+          fi
+          echo "Verified Info.plist version: ${PLIST_VERSION}"
+
+      - name: Show Swift Version
+        run: swift --version
+
+      - name: Build & Run Unit Tests
+        run: swift test
+
+      - name: Package App Bundle
+        run: ./scripts/build_app.sh
+
+      - name: Create Release Archive & SHA-256 Checksum
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ARCHIVE="AlmaSnap-${RELEASE_TAG}-arm64.zip"
+          # Use macOS ditto to preserve .app bundle symlinks, permissions, and code signature metadata.
+          ditto -c -k --keepParent dist/AlmaSnap.app "dist/${ARCHIVE}"
+          (cd dist && shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256")
+          ls -lh "dist/${ARCHIVE}" "dist/${ARCHIVE}.sha256"
+          cat "dist/${ARCHIVE}.sha256"
+
+      - name: Prepare Release Notes
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, textwrap
+
+          tag = os.environ["RELEASE_TAG"]
+          changelog = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pattern = re.compile(
+              rf"^## \[{re.escape(tag)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(changelog)
+          body = match.group(1).strip() if match else f"Release {tag}."
+
+          archive = f"AlmaSnap-{tag}-arm64.zip"
+          install = textwrap.dedent(f"""\
+              ## Installation (macOS 14.0+, Apple Silicon `arm64`)
+
+              1. Download `{archive}` and unzip `AlmaSnap.app`.
+              2. Move `AlmaSnap.app` into `/Applications` (or launch it and accept the Move to Applications prompt).
+              3. This GitHub Actions build is ad-hoc signed (not Apple notarized). If macOS Gatekeeper blocks the first launch, clear the quarantine attribute:
+
+              ```bash
+              xattr -cr /Applications/AlmaSnap.app
+              ```
+          """)
+          pathlib.Path("dist/release-notes.md").write_text(f"{body}\n\n{install}", encoding="utf-8")
+          PY
+          cat dist/release-notes.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ARCHIVE="dist/AlmaSnap-${RELEASE_TAG}-arm64.zip"
+          CHECKSUM="${ARCHIVE}.sha256"
+          PRERELEASE_FLAG=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            PRERELEASE_FLAG+=(--prerelease)
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ARCHIVE" "$CHECKSUM" --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "AlmaSnap ${RELEASE_TAG}" \
+              --notes-file dist/release-notes.md
+          else
+            gh release create "$RELEASE_TAG" "$ARCHIVE" "$CHECKSUM" \
+              --title "AlmaSnap ${RELEASE_TAG}" \
+              --notes-file dist/release-notes.md \
+              "${PRERELEASE_FLAG[@]}"
+          fi
