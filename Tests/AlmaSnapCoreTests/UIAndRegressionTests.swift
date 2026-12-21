@@ -1359,11 +1359,13 @@ final class UIAndRegressionTests: XCTestCase {
 
         // 2. End-to-end PinWindowController zoom around cursor anchor
         _ = NSApplication.shared
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 900
+        let safeY = max(120, (primaryHeight - 100) / 2)
         let img = makeTopRedBottomBlueImage(width: 240, height: 200)
         let pin = PinWindowController(
             image: img,
-            atScreenRect: CGRect(x: 100, y: 100, width: 120, height: 100),
-            primaryHeight: 900
+            atScreenRect: CGRect(x: 100, y: safeY, width: 120, height: 100),
+            primaryHeight: primaryHeight
         )
         pin.show()
         defer { pin.close() }
@@ -1387,7 +1389,7 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(zoomedFrame.midY, initialWinFrame.midY, accuracy: 0.5)
 
         // activeImageRectsCG reflects zoomed size
-        if let wid = pin.windowID, let cgRect = PinWindowController.activeImageRectsCG(primaryHeight: 900)[wid] {
+        if let wid = pin.windowID, let cgRect = PinWindowController.activeImageRectsCG(primaryHeight: primaryHeight)[wid] {
             XCTAssertEqual(cgRect.width, 180, accuracy: 0.5)
             XCTAssertEqual(cgRect.height, 150, accuracy: 0.5)
         }
