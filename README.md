@@ -18,10 +18,10 @@ A lightweight, native macOS menu-bar screenshot, annotation, pin-to-screen, and 
 
 ## Features
 
-- **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, or `⇧`, or disabled), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⇧V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).
+- **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, or `⇧`, or disabled), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⌘V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).
 - **Smart Selection**: Hover over windows to highlight and click-to-capture, or drag freely with an 8× pixel magnifier, HEX color picker, and live pixel dimensions. Resize or drag locked selections via 8 handles.
 - **Rich Annotations & Editing**: Rectangles (`R`), Ellipses (`O`), Tapered Arrows (`A`) with draggable endpoints, Freehand Pen (`P`), Mosaic (`M`), Inline Text (`T`), and Auto-incrementing Numbered Steps (`N`). Move, resize, and re-edit text inline with full Undo/Redo (`⌘Z` / `⇧⌘Z`).
-- **Pin & Zoom (`D` / `⌘D` / `⌥⇧V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu.
+- **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu.
 - **Local Vision OCR (`I`)**: Split-view window with interactive line overlays on the left and editable text on the right, executed inside an isolated `--ocr-worker` subprocess so model memory is reclaimed immediately after recognition.
 - **100% Local & Private**: No network requests, no telemetry, no cloud uploads. Everything stays on your Mac.
 
@@ -47,7 +47,7 @@ open dist/AlmaSnap.app          # Or double-click dist/AlmaSnap.app in Finder
   ```
 - **Permission Guide**: If Screen Recording permission is missing on first launch, a floating Permission Guide window shows live Screen Recording and Accessibility status; click "Open Settings" to grant access, then click "Granted, Restart to Apply" to finish onboarding and open the control panel.
 - **Permissions**: **Screen Recording** is required for region/fullscreen capture (`⌥⇧A` / `⌥⇧⌘A`); **Accessibility** is optional and only needed for global double-tap modifier triggers.
-- **Double-tap modifier trigger**: To trigger capture with **double-tap `⌘`** in any app, enable **Accessibility** permission in System Settings (takes effect immediately, no relaunch required); without Accessibility permission, `⌥⇧A` still works (the screenshot itself still requires Screen Recording permission). Clipboard pinning (`⌥⇧V`) works without either permission.
+- **Double-tap modifier trigger**: To trigger capture with **double-tap `⌘`** in any app, enable **Accessibility** permission in System Settings (takes effect immediately, no relaunch required); without Accessibility permission, `⌥⇧A` still works (the screenshot itself still requires Screen Recording permission). Clipboard pinning (`⌥⌘V`) works without either permission.
 
 > During development you can also run the binary directly from a terminal with `./dist/AlmaSnap.app/Contents/MacOS/AlmaSnap`; it inherits the terminal's permission grants.
 
@@ -61,7 +61,7 @@ After launch, a viewfinder icon appears in the menu bar (no Dock icon). Opening 
 |---|---|
 | Region Capture | **Double-tap `⌘`** (configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, `⇧`, or off) or **`⌥⇧A`** (customizable) |
 | Fullscreen Capture & Copy | **`⌥⇧⌘A`** (customizable) |
-| Pin Image from Clipboard | **`⌥⇧V`** (customizable) |
+| Pin Image from Clipboard | **`⌥⌘V`** (customizable) |
 | URL Schemes | `open almasnap://capture` / `almasnap://fullscreen` / `almasnap://pin` |
 | Tools | `R` (Rect) · `O` (Ellipse) · `A` (Arrow) · `P` (Pen) · `M` (Mosaic) · `T` (Text) · `N` (Step) |
 | Undo / Redo | **`⌘Z`** / **`⇧⌘Z`** |

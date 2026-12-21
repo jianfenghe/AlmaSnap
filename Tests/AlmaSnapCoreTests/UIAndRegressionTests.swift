@@ -1765,4 +1765,67 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertTrue(pinned.isVisible)
         XCTAssertFalse(pinned.isClosed)
     }
+
+    @MainActor
+    func testOverlayFocusRestoreIgnoresNonKeyStatusBarAndPinWindows() {
+        _ = NSApplication.shared
+
+        final class NonKeyVisibleWindow: NSWindow {
+            override var canBecomeKey: Bool { false }
+            override var canBecomeMain: Bool { false }
+        }
+
+        // Simulate macOS's always-visible NSStatusBarWindow (isVisible == true, canBecomeKey == false).
+        let statusBarLike = NonKeyVisibleWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 24, height: 24),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        statusBarLike.isReleasedWhenClosed = false
+        statusBarLike.orderFront(nil)
+        defer { statusBarLike.close() }
+        XCTAssertTrue(statusBarLike.isVisible)
+        XCTAssertFalse(statusBarLike.canBecomeKey)
+
+        let pinPanel = PinPanel(
+            contentRect: NSRect(x: 20, y: 20, width: 80, height: 60),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        pinPanel.isReleasedWhenClosed = false
+        pinPanel.orderFront(nil)
+        defer { pinPanel.close() }
+        XCTAssertTrue(pinPanel.isVisible)
+
+        XCTAssertTrue(
+            OverlayController.shouldRestorePreviousAppFocus(windows: [statusBarLike, pinPanel]),
+            "Visible non-key system windows (NSStatusBarWindow) and PinPanels must not block returning focus to the previous app"
+        )
+
+        // A visible key-capable app window (such as Settings or OCR) must keep focus inside AlmaSnap.
+        let keyCapableWindow = NSWindow(
+            contentRect: NSRect(x: 40, y: 40, width: 200, height: 120),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        keyCapableWindow.isReleasedWhenClosed = false
+        keyCapableWindow.orderFront(nil)
+        defer { keyCapableWindow.close() }
+        XCTAssertTrue(keyCapableWindow.isVisible)
+        XCTAssertTrue(keyCapableWindow.canBecomeKey)
+
+        XCTAssertFalse(
+            OverlayController.shouldRestorePreviousAppFocus(windows: [statusBarLike, pinPanel, keyCapableWindow]),
+            "A visible key-capable app window should prevent stealing focus away from AlmaSnap"
+        )
+
+        keyCapableWindow.orderOut(nil)
+        XCTAssertTrue(
+            OverlayController.shouldRestorePreviousAppFocus(windows: [statusBarLike, pinPanel, keyCapableWindow]),
+            "Hidden key-capable windows must not block returning focus to the previous app"
+        )
+    }
 }

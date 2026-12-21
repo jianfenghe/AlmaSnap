@@ -50,9 +50,9 @@ All documentation is tracked in Git and shared across worktrees and contributors
 - **Swift 6 compiler type-checking**:
   - Avoid long chained arithmetic expressions inside view layout calculations (e.g., `ToolbarView.estimatedWidth()`); use explicit step-by-step accumulation so Swift 6.2+ type-checking stays fast.
 - **Overlay dismissal, focus & global Escape safety (Never Regress)**:
-  - `OverlayPanel` must use `isOpaque = false` and `isReleasedWhenClosed = false`. Activate `NSApp` before `makeKeyAndOrderFront` when presenting or restoring overlay panels.
+  - `OverlayPanel` must use `isOpaque = false` and `isReleasedWhenClosed = false`. Order overlay panels on-screen before activating `NSApp` and calling `makeKeyAndOrderFront` on the cursor's panel.
   - Keep both local key monitoring and a global `Esc` fallback monitor active while the overlay is open so `Esc` exits even if macOS denies or steals focus.
-  - `OverlayController.finish()` must thoroughly tear down every panel (`ignoresMouseEvents = true`, `alphaValue = 0`, `orderOut`, `contentView = nil`, `close()`), restore `NSCursor.arrow`, reset `DoubleTapMonitor`, and return frontmost focus to the previous app after copy/save/cancel (`testOverlayEnterCopyClosesPanelsAndGlobalEscapeExits` guards against regressions).
+  - `OverlayController.finish()` must thoroughly tear down every panel (`ignoresMouseEvents = true`, `alphaValue = 0`, `orderOut`, `contentView = nil`, `close()`), restore `NSCursor.arrow`, reset `DoubleTapMonitor`, and return frontmost focus to the previous app after copy/save/cancel while ignoring non-key system windows such as `NSStatusBarWindow` and `PinPanel` (`testOverlayEnterCopyClosesPanelsAndGlobalEscapeExits` and `testOverlayFocusRestoreIgnoresNonKeyStatusBarAndPinWindows` guard against regressions).
 - **OCR editor synchronization**:
   - Before merging/restoring line breaks or copying in `OCRResultWindowController`, flush active `NSTextView` / IME marked text into `state.text` and write the updated text back to `NSTextView` (`testOCRCompactParagraphsFlushesRealNSTextViewAndIMEMarkedText` guards against regressions).
 - **Performance & memory**:

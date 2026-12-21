@@ -144,14 +144,13 @@ public final class OverlayController: NSObject {
             view.armHoverAfterPointerMotion(from: localPt)
         }
 
-        NSApp.activate(ignoringOtherApps: true)
-        for (i, panel) in panels.enumerated() {
-            if i == initialIndex {
-                panel.makeKeyAndOrderFront(nil)
-            } else {
-                panel.orderFrontRegardless()
-            }
+        // Order panels on-screen first so macOS doesn't reject activation on a freshly launched
+        // accessory app (window count == 0), then activate and make the cursor's panel key.
+        for panel in panels {
+            panel.orderFrontRegardless()
         }
+        NSApp.activate(ignoringOtherApps: true)
+        initialPanel.makeKeyAndOrderFront(nil)
         activeView = initialView
         initialPanel.makeFirstResponder(initialView)
         installKeyMonitor()
@@ -562,6 +561,12 @@ public final class OverlayController: NSObject {
         finish(restorePreviousApp: true)
     }
 
+    internal static func shouldRestorePreviousAppFocus(windows: [NSWindow]) -> Bool {
+        // Ignore hidden windows, non-key system windows (such as NSStatusBarWindow for the menu-bar icon),
+        // and floating PinPanels so focus reliably returns to the previously active app.
+        windows.allSatisfy { !$0.isVisible || !$0.canBecomeKey || $0 is PinPanel }
+    }
+
     internal func finish(restorePreviousApp: Bool) {
         captureGeneration &+= 1
         isPresentingSavePanel = false
@@ -589,7 +594,7 @@ public final class OverlayController: NSObject {
            let prevApp,
            !prevApp.isTerminated,
            NSApp.isActive,
-           NSApp.windows.allSatisfy({ !$0.isVisible || $0 is PinPanel }) {
+           Self.shouldRestorePreviousAppFocus(windows: NSApp.windows) {
             prevApp.activate(options: [])
         }
     }

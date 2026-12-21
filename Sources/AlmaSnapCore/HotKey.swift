@@ -83,6 +83,7 @@ public final class HotKey {
 public enum HotKeyModifiers {
     public static let controlCommand: UInt32 = UInt32(controlKey | cmdKey)
     public static let controlShiftCommand: UInt32 = UInt32(controlKey | shiftKey | cmdKey)
+    public static let optionCommand: UInt32 = UInt32(optionKey | cmdKey)
     public static let optionShift: UInt32 = UInt32(optionKey | shiftKey)
     public static let optionShiftCommand: UInt32 = UInt32(optionKey | shiftKey | cmdKey)
 
@@ -118,10 +119,10 @@ public struct HotKeyCombo: Codable, Equatable, Hashable {
         modifiers: HotKeyModifiers.optionShiftCommand
     )
 
-    /// Default pin-from-clipboard combo: ⌥⇧V.
+    /// Default pin-from-clipboard combo: ⌥⌘V.
     public static let defaultPinClipboard = HotKeyCombo(
         keyCode: UInt32(kVK_ANSI_V),
-        modifiers: HotKeyModifiers.optionShift
+        modifiers: HotKeyModifiers.optionCommand
     )
 
     /// Build a combo from a keyDown NSEvent. Rejects bare regular keys without modifiers,
@@ -296,7 +297,7 @@ public struct TriggerSettings: Codable, Equatable {
         self.doubleTapKey = try container.decode(DoubleTapKey.self, forKey: .doubleTapKey)
         self.regionHotKey = try container.decodeIfPresent(HotKeyCombo.self, forKey: .regionHotKey)
         self.fullScreenHotKey = try container.decodeIfPresent(HotKeyCombo.self, forKey: .fullScreenHotKey)
-        // Upgrade older v0.1.1 payloads (which predate pinClipboardHotKey) to the default ⌥⇧V,
+        // Upgrade older v0.1.1 payloads (which predate pinClipboardHotKey) to the default ⌥⌘V,
         // while preserving an explicit `null` when the user cleared the shortcut.
         if container.contains(.pinClipboardHotKey) {
             self.pinClipboardHotKey = try container.decodeIfPresent(HotKeyCombo.self, forKey: .pinClipboardHotKey)

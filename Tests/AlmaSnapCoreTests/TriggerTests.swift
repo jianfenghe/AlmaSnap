@@ -125,7 +125,7 @@ final class TriggerTests: XCTestCase {
     func testHotKeyComboDisplayStrings() {
         XCTAssertEqual(HotKeyCombo.defaultRegion.displayString, "⌥⇧A")
         XCTAssertEqual(HotKeyCombo.defaultFullScreen.displayString, "⌥⇧⌘A")
-        XCTAssertEqual(HotKeyCombo.defaultPinClipboard.displayString, "⌥⇧V")
+        XCTAssertEqual(HotKeyCombo.defaultPinClipboard.displayString, "⌥⌘V")
         XCTAssertEqual(
             HotKeyCombo(keyCode: UInt32(kVK_F13), modifiers: 0).displayString,
             "F13"
@@ -166,7 +166,7 @@ final class TriggerTests: XCTestCase {
         XCTAssertNil(loaded.pinClipboardHotKey, "Explicitly cleared pinClipboardHotKey must stay nil across reloads")
         XCTAssertEqual(loaded.regionTriggerSummary, "右⌥⌥")
 
-        // Legacy v0.1.1 JSON without `pinClipboardHotKey` key upgrades seamlessly to default ⌥⇧V
+        // Legacy v0.1.1 JSON without `pinClipboardHotKey` key upgrades seamlessly to default ⌥⌘V
         let legacyJSON = #"{"doubleTapKey":"option","regionHotKey":{"keyCode":0,"modifiers":2560},"fullScreenHotKey":null}"#
         let decodedLegacy = try JSONDecoder().decode(TriggerSettings.self, from: Data(legacyJSON.utf8))
         XCTAssertEqual(decodedLegacy.doubleTapKey, .option)

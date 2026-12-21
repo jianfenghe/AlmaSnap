@@ -4,6 +4,9 @@ All notable changes to AlmaSnap will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Default pin-from-clipboard hotkey**: Changed the default shortcut from `⌥⇧V` to `⌥⌘V`.
+
 ### Fixed
 - **Overlay dismissal & global Escape fallback**: Close overlay panels non-opaquely on exit, return frontmost focus to the previous app after copy/save/cancel, reset the double-tap detector on overlay finish, and add a global `Esc` fallback listener so the capture overlay can never get stuck even if focus is lost.
 - **OCR paragraph merge preserves manual edits & IME input**: Merging, restoring, or copying in the OCR result window flushes active `NSTextView` / IME composition first and keeps manual edits instead of overwriting them with the initial recognition text.
