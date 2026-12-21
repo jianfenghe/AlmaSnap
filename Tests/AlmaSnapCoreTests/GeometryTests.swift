@@ -304,4 +304,84 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(cascaded.origin.x, natural.origin.x + 24, accuracy: 0.5)
         XCTAssertEqual(cascaded.origin.y, natural.origin.y + 24, accuracy: 0.5)
     }
+
+    func testHexColorRejectsNonFiniteAndNegativeCoordinates() {
+        let cs = CGColorSpaceCreateDeviceRGB()
+        var pixels: [UInt8] = [255, 0, 0, 255]
+        let ctx = CGContext(
+            data: &pixels,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        let img = ctx.makeImage()!
+
+        XCTAssertNil(hexColor(at: CGPoint(x: CGFloat.nan, y: 0), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: 0, y: CGFloat.nan), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: CGFloat.infinity, y: 0), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: 0, y: -CGFloat.infinity), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: -0.5, y: 0), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: 0, y: -0.5), in: img))
+        XCTAssertNil(hexColor(at: CGPoint(x: -1, y: -1), in: img))
+    }
+
+    func testHexColorConvertsDisplayP3ToSRGB() throws {
+        guard let sRGBSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let p3Space = CGColorSpace(name: CGColorSpace.displayP3) else {
+            throw XCTSkip("Required RGB color spaces are unavailable")
+        }
+        let components: [CGFloat] = [0.2, 0.6, 0.8, 1.0]
+        guard let sourceColor = CGColor(colorSpace: sRGBSpace, components: components) else {
+            XCTFail("Failed to create source sRGB color")
+            return
+        }
+
+        func renderedHex(in colorSpace: CGColorSpace) throws -> String {
+            var pixels = [UInt8](repeating: 0, count: 4)
+            guard let ctx = CGContext(
+                data: &pixels,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else {
+                throw XCTSkip("Failed to create 1x1 CGContext")
+            }
+            ctx.setFillColor(sourceColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard let image = ctx.makeImage(),
+                  let hex = hexColor(at: CGPoint(x: 0, y: 0), in: image) else {
+                XCTFail("Failed to sample rendered pixel")
+                return ""
+            }
+            return hex
+        }
+
+        let sRGBHex = try renderedHex(in: sRGBSpace)
+        let p3Hex = try renderedHex(in: p3Space)
+        XCTAssertEqual(sRGBHex, "#3399CC")
+
+        func channels(_ hex: String) -> [Int] {
+            let digits = Array(hex.dropFirst())
+            return stride(from: 0, to: digits.count, by: 2).map { index in
+                Int(String(digits[index..<index + 2]), radix: 16) ?? -1
+            }
+        }
+        let sRGBChannels = channels(sRGBHex)
+        let p3Channels = channels(p3Hex)
+        XCTAssertEqual(sRGBChannels.count, 3)
+        XCTAssertEqual(p3Channels.count, 3)
+        for channel in 0..<3 {
+            XCTAssertLessThanOrEqual(
+                abs(sRGBChannels[channel] - p3Channels[channel]),
+                1,
+                "Display P3 pixel should convert to sRGB (\(sRGBHex) vs \(p3Hex))"
+            )
+        }
+    }
 }

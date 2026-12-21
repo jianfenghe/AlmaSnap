@@ -350,6 +350,108 @@ final class TriggerTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: repoDistApp.path), "Repo dist/AlmaSnap.app must not be trashed")
     }
 
+    func testApplicationsRelocationCopyFailurePreservesExistingDestination() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("AlmaSnapInstallFailureTest-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let fakeHome = tempRoot.appendingPathComponent("Home", isDirectory: true)
+        let fakeApps = tempRoot.appendingPathComponent("Applications", isDirectory: true)
+        try fm.createDirectory(at: fakeApps, withIntermediateDirectories: true)
+
+        let existingDest = fakeApps.appendingPathComponent("AlmaSnap.app", isDirectory: true)
+        try fm.createDirectory(at: existingDest.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try Data("existing".utf8).write(to: existingDest.appendingPathComponent("Contents/Info.plist"))
+
+        let missingSource = fakeHome.appendingPathComponent("Downloads/AlmaSnap.app", isDirectory: true)
+        XCTAssertThrowsError(try ApplicationsRelocation.installToApplications(
+            from: missingSource,
+            systemApplicationsURL: fakeApps,
+            userApplicationsURL: fakeHome.appendingPathComponent("Applications", isDirectory: true),
+            homeDirectory: fakeHome,
+            fileManager: fm,
+            removeQuarantine: { _ in }
+        ))
+
+        let preservedData = try Data(contentsOf: existingDest.appendingPathComponent("Contents/Info.plist"))
+        XCTAssertEqual(String(data: preservedData, encoding: .utf8), "existing")
+        let leftovers = try fm.contentsOfDirectory(atPath: fakeApps.path).filter { $0.contains(".staging-") }
+        XCTAssertTrue(leftovers.isEmpty, "Failed copy must not leave staging entries behind: \(leftovers)")
+    }
+
+    func testApplicationsRelocationBlocksDowngradeAndAllowsSameOrNewerVersion() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("AlmaSnapVersionTest-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let fakeHome = tempRoot.appendingPathComponent("Home", isDirectory: true)
+        let fakeApps = tempRoot.appendingPathComponent("Applications", isDirectory: true)
+        try fm.createDirectory(at: fakeApps, withIntermediateDirectories: true)
+
+        func writeBundle(at appURL: URL, version: String, marker: String) throws {
+            let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+            try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+            let plist: [String: Any] = [
+                "CFBundleIdentifier": "com.almasnap.test",
+                "CFBundleShortVersionString": version
+            ]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: contents.appendingPathComponent("Info.plist"))
+            try Data(marker.utf8).write(to: contents.appendingPathComponent("Marker"))
+        }
+
+        func version(of appURL: URL) throws -> String {
+            let data = try Data(contentsOf: appURL.appendingPathComponent("Contents/Info.plist"))
+            let plist = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
+            return plist?["CFBundleShortVersionString"] as? String ?? ""
+        }
+
+        func marker(of appURL: URL) throws -> String {
+            let data = try Data(contentsOf: appURL.appendingPathComponent("Contents/Marker"))
+            return String(data: data, encoding: .utf8) ?? ""
+        }
+
+        let destination = fakeApps.appendingPathComponent("AlmaSnap.app", isDirectory: true)
+        try writeBundle(at: destination, version: "0.1.2", marker: "installed")
+
+        let source = tempRoot.appendingPathComponent("Source/AlmaSnap.app", isDirectory: true)
+        try writeBundle(at: source, version: "0.1.1", marker: "source-old")
+
+        let install: (URL, Bool) throws -> URL = { sourceURL, allowDowngrade in
+            try ApplicationsRelocation.installToApplications(
+                from: sourceURL,
+                systemApplicationsURL: fakeApps,
+                userApplicationsURL: fakeHome.appendingPathComponent("Applications", isDirectory: true),
+                homeDirectory: fakeHome,
+                fileManager: fm,
+                removeQuarantine: { _ in },
+                allowDowngrade: allowDowngrade
+            )
+        }
+
+        XCTAssertThrowsError(try install(source, false)) { error in
+            XCTAssertEqual(
+                error as? ApplicationsRelocationError,
+                .downgradeBlocked(sourceVersion: "0.1.1", installedVersion: "0.1.2")
+            )
+        }
+        XCTAssertEqual(try version(of: destination), "0.1.2")
+        XCTAssertEqual(try marker(of: destination), "installed")
+
+        // Same-version reinstall is allowed and replaces the destination.
+        try writeBundle(at: source, version: "0.1.2", marker: "source-same")
+        XCTAssertEqual(try install(source, false).standardizedFileURL, destination.standardizedFileURL)
+        XCTAssertEqual(try marker(of: destination), "source-same")
+
+        // Newer source replaces the older installed copy.
+        try writeBundle(at: source, version: "0.1.3", marker: "source-new")
+        XCTAssertEqual(try install(source, false).standardizedFileURL, destination.standardizedFileURL)
+        XCTAssertEqual(try version(of: destination), "0.1.3")
+        XCTAssertEqual(try marker(of: destination), "source-new")
+    }
+
     @MainActor
     func testReopenOpensControlPanelWhenGrantedAndPermissionGuideWhenMissing() {
         _ = NSApplication.shared

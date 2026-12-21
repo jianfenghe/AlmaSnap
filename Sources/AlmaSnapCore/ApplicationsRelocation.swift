@@ -1,6 +1,18 @@
 import AppKit
 import Foundation
 
+/// Errors surfaced while installing AlmaSnap into an Applications directory.
+public enum ApplicationsRelocationError: LocalizedError, Equatable {
+    case downgradeBlocked(sourceVersion: String, installedVersion: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .downgradeBlocked(sourceVersion, installedVersion):
+            return "“应用程序”文件夹中已安装更新版本（v\(installedVersion)），已阻止用旧版本（v\(sourceVersion)）覆盖。"
+        }
+    }
+}
+
 /// Detects when AlmaSnap.app is launched from a temporary/install location (Downloads,
 /// Desktop, mounted DMG volume, or AppTranslocation) and copies it into Applications.
 public enum ApplicationsRelocation {
@@ -17,8 +29,8 @@ public enum ApplicationsRelocation {
         return resolvedPath.hasPrefix(systemApps) || resolvedPath.hasPrefix(userApps)
     }
 
-    /// Returns true when the `.app` sits inside a SwiftPM repository checkout (e.g. `./dist/AlmaSnap.app`)
-    /// so local development and E2E runs are never interrupted by install prompts.
+    /// Returns true when the `.app` sits inside a SwiftPM repository checkout (e.g. `./dist/AlmaSnap.app`).
+    /// Used by `shouldTrashOriginalAfterInstall` to avoid trashing repository build artifacts after install.
     public static func isInsideRepositoryBuild(
         _ bundleURL: URL,
         fileManager: FileManager = .default
@@ -69,6 +81,8 @@ public enum ApplicationsRelocation {
     /// Copies `sourceURL` into `/Applications` (falling back to `~/Applications` if `/Applications`
     /// is not writable), strips any `com.apple.quarantine` attribute so macOS stops translocating it,
     /// and optionally moves a writable Downloads/Desktop original to the Trash.
+    /// An existing destination is replaced atomically through a same-volume staging copy, and downgrades
+    /// are rejected unless `allowDowngrade` is `true`.
     @discardableResult
     public static func installToApplications(
         from sourceURL: URL,
@@ -76,7 +90,8 @@ public enum ApplicationsRelocation {
         userApplicationsURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true),
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         fileManager: FileManager = .default,
-        removeQuarantine: ((URL) -> Void)? = nil
+        removeQuarantine: ((URL) -> Void)? = nil,
+        allowDowngrade: Bool = false
     ) throws -> URL {
         let targetDir = try resolveDestinationDirectory(
             systemApplicationsURL: systemApplicationsURL,
@@ -89,15 +104,34 @@ public enum ApplicationsRelocation {
             return destinationURL
         }
 
-        if fileManager.fileExists(atPath: destinationURL.path) {
-            do {
-                try fileManager.trashItem(at: destinationURL, resultingItemURL: nil)
-            } catch {
-                try fileManager.removeItem(at: destinationURL)
+        let destinationExists = fileManager.fileExists(atPath: destinationURL.path)
+        if destinationExists, !allowDowngrade,
+           let sourceVersion = bundleShortVersion(at: sourceURL),
+           let installedVersion = bundleShortVersion(at: destinationURL),
+           let isOlder = isVersion(sourceVersion, olderThan: installedVersion),
+           isOlder {
+            throw ApplicationsRelocationError.downgradeBlocked(
+                sourceVersion: sourceVersion,
+                installedVersion: installedVersion
+            )
+        }
+
+        let stagingURL = targetDir.appendingPathComponent(
+            ".\(sourceURL.lastPathComponent).staging-\(UUID().uuidString)"
+        )
+        defer {
+            if fileManager.fileExists(atPath: stagingURL.path) {
+                try? fileManager.removeItem(at: stagingURL)
             }
         }
 
-        try fileManager.copyItem(at: sourceURL, to: destinationURL)
+        try fileManager.copyItem(at: sourceURL, to: stagingURL)
+        if destinationExists {
+            _ = try fileManager.replaceItemAt(destinationURL, withItemAt: stagingURL, backupItemName: nil, options: [])
+        } else {
+            try fileManager.moveItem(at: stagingURL, to: destinationURL)
+        }
+
         if let removeQuarantine {
             removeQuarantine(destinationURL)
         } else {
@@ -217,6 +251,48 @@ public enum ApplicationsRelocation {
             return false
         }
         return fileManager.isWritableFile(atPath: sourceURL.deletingLastPathComponent().path)
+    }
+
+    private static func bundleShortVersion(at bundleURL: URL) -> String? {
+        let plistURL = bundleURL.appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: plistURL) else { return nil }
+        guard let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) else {
+            return nil
+        }
+        guard let plist = object as? [String: Any] else { return nil }
+        guard let rawVersion = plist["CFBundleShortVersionString"] as? String else { return nil }
+        let trimmed = rawVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Returns whether `source` is strictly older than `installed` using numeric dot-separated components.
+    /// Returns `nil` when either version cannot be parsed.
+    private static func isVersion(_ source: String, olderThan installed: String) -> Bool? {
+        guard let sourceParts = numericVersionComponents(source),
+              let installedParts = numericVersionComponents(installed) else {
+            return nil
+        }
+        let componentCount = max(sourceParts.count, installedParts.count)
+        for index in 0..<componentCount {
+            let lhs = index < sourceParts.count ? sourceParts[index] : 0
+            let rhs = index < installedParts.count ? installedParts[index] : 0
+            if lhs != rhs {
+                return lhs < rhs
+            }
+        }
+        return false
+    }
+
+    private static func numericVersionComponents(_ version: String) -> [Int]? {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard !parts.isEmpty else { return nil }
+        var numericParts: [Int] = []
+        numericParts.reserveCapacity(parts.count)
+        for part in parts {
+            guard let value = Int(part) else { return nil }
+            numericParts.append(value)
+        }
+        return numericParts
     }
 
     private static func stripQuarantineAttribute(at url: URL) {

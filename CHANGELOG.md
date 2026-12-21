@@ -2,6 +2,15 @@
 
 All notable changes to AlmaSnap will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **OCR paragraph merge preserves manual edits**: Merging and restoring line breaks in the OCR result window keeps text edited in the editor instead of overwriting it with the initial recognition text.
+- **Atomic relocation without downgrades**: Moving into Applications stages a same-volume copy and replaces the existing bundle atomically, refuses to overwrite a newer installed version with an older one, and clears the quarantine attribute on the installed bundle after replacement.
+- **Standard sRGB color sampling**: `hexColor` always converts sampled pixels into standard 8-bit sRGB HEX (including Display P3 captures) and safely rejects non-finite or negative coordinates.
+- **Deterministic cursor restore**: Exiting the capture overlay restores the arrow cursor from `OverlayController.finish()`.
+- **Documentation and shortcut/permission accuracy**: Clarified Screen Recording vs. Accessibility requirements, double-tap modifier choices, copy triggers, mosaic block sizing, OCR temporary files, and E2E process cleanup; updated docs and tests to neutral behavior-based wording.
+
 ## [v0.1.2] - 2026-12-21
 
 ### Added

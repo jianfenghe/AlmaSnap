@@ -18,7 +18,10 @@ private final class OCRResultState: ObservableObject {
 
     let cgImage: CGImage?
     let nsImage: NSImage?
-    private var rawJoinedText: String = ""
+    /// Text snapshot captured before the most recent line merge (initially the recognized text).
+    private var uncompactedSnapshot: String = ""
+    /// Exact output produced by the most recent merge, used to detect manual edits while merged.
+    private var lastCompactedOutput: String? = nil
 
     init(initialText: String, loading: Bool, image: CGImage?) {
         self.isLoading = loading
@@ -31,17 +34,30 @@ private final class OCRResultState: ObservableObject {
         let trimmed = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
         self.hasCopyableContent = !loading && !trimmed.isEmpty
         self.text = loading ? "" : initialText
-        self.rawJoinedText = self.text
+        self.uncompactedSnapshot = self.text
+        self.lastCompactedOutput = nil
     }
 
     func applyText(_ newText: String, lines newLines: [OCRLine] = []) {
         isLoading = false
         errorMessage = nil
         lines = newLines
-        rawJoinedText = newText
+        uncompactedSnapshot = newText
         let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
         hasCopyableContent = !trimmed.isEmpty
-        text = hasCopyableContent ? formattedText(from: newText, compact: compactParagraphs) : ""
+        guard hasCopyableContent else {
+            lastCompactedOutput = nil
+            text = ""
+            return
+        }
+        if compactParagraphs {
+            let merged = Self.mergeLines(newText)
+            lastCompactedOutput = merged
+            text = merged
+        } else {
+            lastCompactedOutput = nil
+            text = newText
+        }
     }
 
     func applyError(_ message: String) {
@@ -50,18 +66,28 @@ private final class OCRResultState: ObservableObject {
         hasCopyableContent = false
         lines = []
         text = ""
-        rawJoinedText = ""
+        uncompactedSnapshot = ""
+        lastCompactedOutput = nil
     }
 
     func toggleCompactParagraphs() {
-        compactParagraphs.toggle()
-        guard hasCopyableContent, !rawJoinedText.isEmpty else { return }
-        text = formattedText(from: rawJoinedText, compact: compactParagraphs)
-    }
-
-    func formattedText(from source: String, compact: Bool) -> String {
-        guard compact else { return source }
-        return Self.mergeLines(source)
+        if compactParagraphs {
+            if text == lastCompactedOutput {
+                text = uncompactedSnapshot
+            } else {
+                // Keep manual edits made while compacted and treat them as the new uncompacted baseline.
+                uncompactedSnapshot = text
+            }
+            lastCompactedOutput = nil
+            compactParagraphs = false
+        } else {
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            uncompactedSnapshot = text
+            let merged = Self.mergeLines(text)
+            lastCompactedOutput = merged
+            text = merged
+            compactParagraphs = true
+        }
     }
 
     /// Merge hard line-breaks inside paragraphs while preserving blank-line paragraph breaks.
@@ -104,7 +130,7 @@ private final class OCRResultState: ObservableObject {
     }
 }
 
-// MARK: - SwiftUI Views (WeChat-style Left Image / Right Text)
+// MARK: - SwiftUI Views (Side-by-side Left Image / Right Text)
 
 private struct OCRSplitRootView: View {
     @ObservedObject var state: OCRResultState
@@ -448,7 +474,7 @@ private extension CGFloat {
 
 // MARK: - Window Controller
 
-/// A WeChat-inspired side-by-side (left image, right editable text) floating OCR window.
+/// A side-by-side (left image, right editable text) floating OCR window.
 public final class OCRResultWindowController: NSObject, NSWindowDelegate {
     private static var registry: [OCRResultWindowController] = []
 
@@ -521,6 +547,19 @@ public final class OCRResultWindowController: NSObject, NSWindowDelegate {
     /// Exposed for testing paragraph line-merging behavior.
     public static func mergeParagraphLines(_ input: String) -> String {
         OCRResultState.mergeLines(input)
+    }
+
+    /// Exposed for testing manual edits and compact-paragraph state transitions.
+    internal func setTextForTesting(_ newText: String) {
+        state.text = newText
+    }
+
+    internal func toggleCompactParagraphsForTesting() {
+        state.toggleCompactParagraphs()
+    }
+
+    internal var isCompactParagraphsForTesting: Bool {
+        state.compactParagraphs
     }
 
     private func build() {

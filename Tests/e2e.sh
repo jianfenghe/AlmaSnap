@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 TMP="$ROOT/.build/e2e-tmp"
 mkdir -p "$TMP"
+trap 'pkill -x AlmaSnap 2>/dev/null || true' EXIT
 PASS=0; FAIL=0
 ok()   { echo "  PASS: $1"; PASS=$((PASS+1)); }
 bad()  { echo "  FAIL: $1"; FAIL=$((FAIL+1)); }
@@ -114,6 +115,7 @@ R1=$($RED "$TMP/two_rects.png"); R2=$($RED "$TMP/after_undo.png")
 RED_CLIP=$($RED "$TMP/copied.png")
 [ "$RED_CLIP" -gt 0 ] && ok "copied PNG contains red annotation pixels ($RED_CLIP)" || bad "copied PNG has no red annotation"
 [ "$($WINS)" = "0" ] && ok "overlay closed after copy" || bad "overlay still present after copy"
+pkill -x AlmaSnap 2>/dev/null; sleep 0.5
 
 echo "== 5. save ⌘S (native Save panel)"
 SAVE_DIR=$(defaults read com.almasnap.app AlmaSnap.lastSaveDirectory 2>/dev/null || echo "$HOME/Desktop")

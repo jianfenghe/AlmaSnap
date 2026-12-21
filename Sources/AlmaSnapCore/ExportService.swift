@@ -61,7 +61,7 @@ public struct SaveDestination: Equatable {
     }
 }
 
-/// Native format picker accessory view embedded in `NSSavePanel` (matching WeChat's `PNG (*.png)` selector).
+/// Native format picker accessory view embedded in `NSSavePanel` (matching its `PNG (*.png)` selector).
 public final class SaveFormatAccessoryView: NSView {
     private weak var panel: NSSavePanel?
     public let popUpButton: NSPopUpButton
@@ -355,7 +355,7 @@ public enum ExportService {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    /// User's Desktop directory (default initial location in native Save panel, matching WeChat).
+    /// User's Desktop directory (default initial location in native Save panel).
     public static var desktopDirectory: URL {
         FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop", isDirectory: true)
@@ -382,7 +382,7 @@ public enum ExportService {
         defaults.set(directory.path, forKey: lastSaveDirectoryKey)
     }
 
-    /// Default filename with millisecond timestamp and Retina `@2x` suffix (matching WeChat style).
+    /// Default filename with millisecond timestamp and Retina `@2x` suffix.
     public static func timestampedFilename(
         date: Date = Date(),
         scale: CGFloat = 1,

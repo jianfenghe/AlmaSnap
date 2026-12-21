@@ -39,7 +39,7 @@ public struct WindowCandidate: Equatable, Sendable {
 }
 
 /// Window-level detection, system chrome filtering, and front-to-back hit-testing
-/// for WeChat-style hover-to-highlight window selection.
+/// for hover-to-highlight window selection.
 public enum WindowDetector {
     /// Minimum width/height (in points) for a window to be considered selectable.
     public static let minWindowSize: CGFloat = 20.0

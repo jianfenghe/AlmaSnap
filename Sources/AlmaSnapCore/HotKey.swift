@@ -106,7 +106,7 @@ public struct HotKeyCombo: Codable, Equatable, Hashable {
         self.modifiers = modifiers
     }
 
-    /// Default region capture combo: ⌥⇧A (avoids WeChat's ⌃⌘A and macOS ⌘⇧3/4/5).
+    /// Default region capture combo: ⌥⇧A (avoids common system screenshot shortcuts ⌘⇧3/4/5).
     public static let defaultRegion = HotKeyCombo(
         keyCode: UInt32(kVK_ANSI_A),
         modifiers: HotKeyModifiers.optionShift

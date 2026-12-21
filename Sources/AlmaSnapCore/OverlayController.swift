@@ -117,7 +117,7 @@ public final class OverlayController: NSObject {
         let initialIndex = panels.firstIndex { $0.frame.contains(mouseScreenPoint) } ?? 0
         let initialPanel = panels[initialIndex]
         let initialView = views[initialIndex]
-        // Keep every screen uniformly dimmed on open (like WeChat) until the user actually moves the pointer.
+        // Keep every screen uniformly dimmed on open until the user actually moves the pointer.
         for view in views {
             let localPt = CGPoint(
                 x: cgMouse.x - view.display.frameCG.minX,
@@ -533,6 +533,7 @@ public final class OverlayController: NSObject {
         activeView = nil
         doc = AnnotationDocument()
         state = .idle
+        NSCursor.arrow.set()
         onFinish?()
     }
 }

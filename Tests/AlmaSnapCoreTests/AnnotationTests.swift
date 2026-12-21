@@ -214,7 +214,7 @@ final class AnnotationTests: XCTestCase {
         XCTAssertTrue(doc.items.isEmpty)
     }
 
-    func testWeChatArrowTaperedGeometryAndRendering() {
+    func testTaperedArrowGeometryAndRendering() {
         let from = CGPoint(x: 20, y: 100)
         let to = CGPoint(x: 340, y: 100)
         let lw: CGFloat = 9
@@ -229,7 +229,7 @@ final class AnnotationTests: XCTestCase {
         XCTAssertGreaterThan(neckHalfW, 5)
         XCTAssertGreaterThan(barbHalfW, neckHalfW * 2.0, "Arrowhead barbs should flare noticeably wider than shaft neck")
         // Barbs are swept slightly behind neck (smaller x when pointing +x)
-        XCTAssertLessThan(poly[2].x, poly[1].x, "Barbs should sweep slightly back behind neck like WeChat arrow")
+        XCTAssertLessThan(poly[2].x, poly[1].x, "Barbs should sweep slightly back behind neck")
 
         // Render and verify tapered width increases from tail to neck to arrowhead
         let img = makeImage(width: 380, height: 200)

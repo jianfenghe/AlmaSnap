@@ -537,16 +537,18 @@ public func pixelAlignedMovedRect(
     return CGRect(x: x, y: y, width: w, height: h)
 }
 
-/// Raw hex string from a CGImage pixel (#RRGGBB).
+/// Standard sRGB hex string from a CGImage pixel (#RRGGBB).
 public func hexColor(at point: CGPoint, in image: CGImage) -> String? {
-    let x = Int(point.x), y = Int(point.y)
+    guard point.x.isFinite, point.y.isFinite, point.x >= 0, point.y >= 0 else { return nil }
+    let flooredX = floor(point.x), flooredY = floor(point.y)
+    guard flooredX < CGFloat(image.width), flooredY < CGFloat(image.height) else { return nil }
+    let x = Int(flooredX), y = Int(flooredY)
     guard x >= 0, y >= 0, x < image.width, y < image.height else { return nil }
     let cropRect = CGRect(x: x, y: y, width: 1, height: 1)
     guard let one = image.cropping(to: cropRect) else { return nil }
     var px = [UInt8](repeating: 0, count: 4)
-    let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    // Render into sRGB/device RGB for canonical 8-bit RGB hex readout.
-    let targetCS = colorSpace.model == .rgb ? colorSpace : (CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
+    // Convert into standard sRGB so Display P3 captures also yield canonical 8-bit sRGB hex values.
+    let targetCS = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
                               space: targetCS,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

@@ -6,7 +6,7 @@ AlmaSnap runs **100% locally** on your macOS device with **zero network requests
 
 - **Screen Recording (`ScreenCaptureKit`)**: Used solely when you trigger a region or fullscreen screenshot. Captured images remain in memory, on your clipboard, or in files you explicitly save via `NSSavePanel`.
 - **Accessibility (Optional)**: Used only when the global double-tap modifier trigger (`⌘` / `⌥` / `⌃` / `⇧`) is enabled, solely to observe modifier flag transitions (`NSEvent` / `CGEvent`). Keystrokes are never recorded or persisted.
-- **Vision OCR**: Performed completely offline via Apple's on-device `Vision` framework inside a short-lived `--ocr-worker` subprocess.
+- **Vision OCR**: Performed completely offline via Apple's on-device `Vision` framework inside a short-lived `--ocr-worker` subprocess. During recognition the worker writes a short-lived temporary PNG (`almasnap-ocr-<UUID>.png`) in the macOS system temporary directory and deletes it immediately after recognition completes or is cancelled (`defer`).
 
 ## Reporting a Vulnerability
 

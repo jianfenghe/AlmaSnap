@@ -37,17 +37,13 @@
 
 ## 体验与工程健壮性优化
 
-- [ ] **OCR 窗口「合并换行」保留用户在文本框内的手工编辑**
-  - 位置：`Sources/AlmaSnapCore/OCRResultWindow.swift`（`OCRResultState.toggleCompactParagraphs()`）
-  - 现状：切换合并换行时会直接用初始 `rawJoinedText` 覆盖 `state.text`，丢失用户在 `TextEditor` 中已做的修改。
-
-- [ ] **权限引导窗口副标题动态反映当前双击修饰键，且重复打开不重置窗口位置**
+- [ ] **权限引导窗口副标题动态反映当前双击修饰键**
   - 位置：`Sources/AlmaSnapCore/PermissionGuideWindow.swift`（`PermissionGuideRootView`、`show(doubleTapEnabled:)`）
-  - 现状：辅助功能说明写死了「双击 ⌘」（即使选了 `⌥`/`⌃`/`⇧`）；窗口已可见时再次打开会重置用户已拖动好的位置。
+  - 现状：辅助功能说明写死了「双击 ⌘」（即使选了 `⌥`/`⌃`/`⇧`）。
 
 - [ ] **单实例保护与更稳妥的自重启流程**
-  - 位置：`Sources/AlmaSnapCore/AppDelegate.swift`（`applicationDidFinishLaunching`、`relaunchSelf()`）
-  - 现状：重复启动会同时出现多个状态栏图标并导致后启实例热键注册冲突；`relaunchSelf()` 使用固定 `sleep 0.4; open -n`，若旧进程退出偏慢可能短暂双开，可改为等待当前 PID 退出后再 `open`。
+  - 位置：`Sources/AlmaSnapCore/AppDelegate.swift`（`applicationDidFinishLaunching`、`relaunchSelf()`）、`Sources/AlmaSnapCore/ApplicationsRelocation.swift`（`relaunchAndTerminate()`，由 `AppDelegate.relaunchSelf()` 调用）
+  - 现状：重复启动会同时出现多个状态栏图标并导致后启实例热键注册冲突；`relaunchAndTerminate()` 使用固定 `sleep 0.4; open -n`，若旧进程退出偏慢可能短暂双开，可改为等待当前 PID 退出后再 `open`。
 
 ---
 

@@ -27,7 +27,7 @@ All documentation is tracked in Git and shared across worktrees and contributors
    - Technical design docs (`docs/*.md`) use **Simplified Chinese** (keep Swift/macOS API identifiers in English).
 3. **Avoid Fragile or Ambiguous Phrasing**:
    - Never use relative time words (`"first version"`, `"just added"`, `"soon"`); reference explicit semantic versions (e.g., `v0.1.2`).
-   - Describe UI behavior objectively instead of referencing third-party brand names (avoid `"WeChat-style"` etc.).
+   - Describe UI behavior objectively instead of referencing third-party brand names (avoid brand-specific style names).
 4. **Update Docs with Code (Definition of Done)**:
    - Adding/changing shortcuts, menu items, or URL schemes → update `README.md`, `README_CN.md`, and `docs/SPEC.md`.
    - Adding/removing source files or changing coordinate/rendering invariants → update `docs/ARCHITECTURE.md`.
@@ -50,7 +50,7 @@ All documentation is tracked in Git and shared across worktrees and contributors
 - **Swift 6 compiler type-checking**:
   - Avoid long chained arithmetic expressions inside view layout calculations (e.g., `ToolbarView.estimatedWidth()`); use explicit step-by-step accumulation so Swift 6.2+ type-checking stays fast.
 - **Performance & memory**:
-  - Keep `NSCursor.hide()` / `unhide()` balanced.
+  - Use native NSCursor states across overlay phases and reset to NSCursor.arrow on exit (OverlayController.finish()).
   - Run Vision OCR via `--ocr-worker` subprocess so model memory is reclaimed on exit.
   - Color sampling (`hexColor`) must crop a 1×1 region rather than reading full-screen pixel buffers.
 

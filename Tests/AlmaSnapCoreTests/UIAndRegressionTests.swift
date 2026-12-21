@@ -107,6 +107,40 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(wc.currentTextForCopy, "")
     }
 
+    func testOCRCompactParagraphsPreservesManualEdits() {
+        _ = NSApplication.shared
+        let original = "第一行\n第二行\n\nHello\nWorld"
+        let wc = OCRResultWindowController.show(text: original)
+        defer { wc.close() }
+
+        // 1. Without edits, merging and restoring returns the original line breaks exactly.
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertTrue(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, "第一行第二行\n\nHello World")
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertFalse(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, original)
+
+        // 2. Edits in uncompacted mode feed the merge and are restored losslessly.
+        let editedUncompacted = "已编辑第一行\n已编辑第二行"
+        wc.setTextForTesting(editedUncompacted)
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertTrue(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, "已编辑第一行已编辑第二行")
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertFalse(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, editedUncompacted)
+
+        // 3. Edits made while compacted are never overwritten when restoring line breaks.
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertEqual(wc.currentTextForCopy, "已编辑第一行已编辑第二行")
+        let editedWhileCompact = "合并态下再次编辑"
+        wc.setTextForTesting(editedWhileCompact)
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertFalse(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, editedWhileCompact)
+    }
+
     func testOCRResultWindowSplitViewWithImageAndLines() {
         _ = NSApplication.shared
         let img = makeTopRedBottomBlueImage(width: 200, height: 120)
@@ -258,7 +292,7 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertLessThan(borderPx[0], 0.3, "Widened border should not be red background, got \(borderPx)")
     }
 
-    func testDefaultLineWidthCycleIsThickerLikeWeChat() {
+    func testDefaultLineWidthCycleUsesMediumDefault() {
         XCTAssertEqual(OverlayController.defaultLineWidthCycle, [2, 4, 6])
         XCTAssertEqual(OverlayController.defaultLineWidthIndex, 1)
         XCTAssertEqual(OverlayController.defaultLineWidthCycle[OverlayController.defaultLineWidthIndex], 4)

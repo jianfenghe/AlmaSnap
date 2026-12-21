@@ -60,7 +60,7 @@ scripts/build_app.sh             # Release 构建、打包 .app 与本地证书/
 - **ScreenCaptureKit 捕获**：使用 `SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)`，逐屏构造 `SCContentFilter`（仅排除遮罩窗口自身，保留已有贴图窗口及阴影）；`SCStreamConfiguration` 宽高必须乘以 `filter.pointPixelScale`，`showsCursor = false`，`captureResolution = .best`，调用 `SCScreenshotManager.captureImage`。
 - **权限门禁**：调用 `CGPreflightScreenCaptureAccess()`；未授权时弹出置顶 `PermissionGuideWindow` 引导设置并支持一键重启。
 - **遮罩层级**：遮罩出现前必须完成截图。窗口使用 `NSPanel`（`.borderless` + `.nonactivatingPanel`、`canBecomeKey = true`、层级 `.screenSaver + 1`、`collectionBehavior` 覆盖全空间与全屏辅助）。
-- **光标配对**：进入遮罩 `NSCursor.hide()`，退出必经 `NSCursor.unhide()`（内部使用计数/状态标志防止重复调用失衡）。
+- **原生光标管理**：选区与标注各阶段使用原生 `NSCursor`（十字、抓取、缩放、I-beam 等），退出遮罩（`OverlayController.finish()`）与弹出原生保存面板时统一恢复为箭头光标。
 - **OCR 子进程隔离**：默认通过 `AlmaSnap --ocr-worker` 独立子进程执行 Vision 识别，进程退出后由操作系统即时回收模型内存，保持主菜单栏进程轻量常驻。
 
 ## 关键工程约束与已修复陷阱

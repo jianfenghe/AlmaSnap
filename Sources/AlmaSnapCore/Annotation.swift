@@ -540,7 +540,7 @@ public enum AnnotationRenderer {
         ctx.restoreGState()
     }
 
-    /// Compute the 6-vertex WeChat-style tapered arrow polygon (from tail to tip):
+    /// Compute the 6-vertex tapered arrow polygon (from tail to tip):
     /// `[from, neckLeft, barbLeft, to, barbRight, neckRight]`.
     /// Returns an empty array when `hypot(to - from) <= 0.5`.
     public static func arrowPolygon(from: CGPoint, to: CGPoint, lineWidth lw: CGFloat) -> [CGPoint] {
@@ -554,8 +554,8 @@ public enum AnnotationRenderer {
         let nx = -uy
         let ny = ux
 
-        // Calibrated to macOS WeChat screenshot arrows: tapered needle tail widening linearly
-        // into a solid shaft neck, with slightly swept-back triangular arrowhead barbs.
+        // Tapered needle tail widening linearly into a solid shaft neck,
+        // with slightly swept-back triangular arrowhead barbs.
         let clampedLW = max(1, lw)
         let maxHeadLen = clampedLW * 6.2
         let minHeadLen = clampedLW * 4.6
@@ -631,7 +631,7 @@ public enum AnnotationRenderer {
         return CGRect(x: minX - pad, y: minY - pad, width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2)
     }
 
-    /// Hit-test a point (in selection pixel coordinates) against a WeChat-style arrow.
+    /// Hit-test a point (in selection pixel coordinates) against a tapered arrow.
     public static func hitTestArrow(point: CGPoint, from: CGPoint, to: CGPoint, lineWidth: CGFloat, tolerance: CGFloat = 10) -> Bool {
         let poly = arrowPolygon(from: from, to: to, lineWidth: lineWidth)
         guard poly.count >= 3 else { return false }
