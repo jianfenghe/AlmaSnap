@@ -484,7 +484,9 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         OverlayController.shared.onError = { [weak self] msg in
             self?.showAlert(title: "截图失败", message: msg)
         }
-        OverlayController.shared.onFinish = nil
+        OverlayController.shared.onFinish = { [weak self] in
+            self?.doubleTapMonitor?.resetDetector()
+        }
         OverlayController.shared.onOCR = nil
         OverlayController.shared.start()
     }

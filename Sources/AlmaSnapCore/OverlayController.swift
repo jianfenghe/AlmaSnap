@@ -30,6 +30,8 @@ public final class OverlayController: NSObject {
     private var toolbar: ToolbarView?
     private var doc = AnnotationDocument()
     private var keyMonitor: Any?
+    private var globalKeyMonitor: Any?
+    private var previousFrontmostApp: NSRunningApplication?
     private var primaryHeight: CGFloat = 0
     private var captureGeneration: UInt64 = 0
 
@@ -55,6 +57,7 @@ public final class OverlayController: NSObject {
 
     public func start() {
         guard state == .idle else { return }
+        capturePreviousFrontmostApp()
         state = .capturing
         captureGeneration &+= 1
         let gen = captureGeneration
@@ -66,8 +69,18 @@ public final class OverlayController: NSObject {
             } catch {
                 guard self.state == .capturing, self.captureGeneration == gen else { return }
                 self.state = .idle
+                self.previousFrontmostApp = nil
                 self.onError?((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
+        }
+    }
+
+    private func capturePreviousFrontmostApp() {
+        let front = NSWorkspace.shared.frontmostApplication
+        if let front, front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            previousFrontmostApp = front
+        } else {
+            previousFrontmostApp = nil
         }
     }
 
@@ -75,8 +88,12 @@ public final class OverlayController: NSObject {
     internal func present(displays: [DisplayInfo]) {
         guard !displays.isEmpty else {
             state = .idle
+            previousFrontmostApp = nil
             onError?(CaptureError.noDisplays.errorDescription ?? "没有找到可用的显示器。")
             return
+        }
+        if previousFrontmostApp == nil {
+            capturePreviousFrontmostApp()
         }
         primaryHeight = NSScreen.screens.first?.frame.height ?? displays[0].frameCG.height
         doc = AnnotationDocument()
@@ -90,10 +107,11 @@ public final class OverlayController: NSObject {
             let panel = OverlayPanel(contentRect: panelFrame,
                                      styleMask: [.borderless, .nonactivatingPanel],
                                      backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
             panel.isFloatingPanel = true
             panel.becomesKeyOnlyIfNeeded = false
             panel.hidesOnDeactivate = false
-            panel.isOpaque = true
+            panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
             panel.level = Self.overlayWindowLevel
@@ -111,7 +129,7 @@ public final class OverlayController: NSObject {
             views.append(view)
         }
 
-        // Show all panels; make the screen containing the mouse cursor key (fallback to primary).
+        // Show all panels; activate before making the cursor's screen key so macOS routes Esc/Enter reliably.
         let mouseScreenPoint = NSEvent.mouseLocation
         let cgMouse = CGPoint(x: mouseScreenPoint.x, y: primaryHeight - mouseScreenPoint.y)
         let initialIndex = panels.firstIndex { $0.frame.contains(mouseScreenPoint) } ?? 0
@@ -126,6 +144,7 @@ public final class OverlayController: NSObject {
             view.armHoverAfterPointerMotion(from: localPt)
         }
 
+        NSApp.activate(ignoringOtherApps: true)
         for (i, panel) in panels.enumerated() {
             if i == initialIndex {
                 panel.makeKeyAndOrderFront(nil)
@@ -133,7 +152,6 @@ public final class OverlayController: NSObject {
                 panel.orderFrontRegardless()
             }
         }
-        NSApp.activate(ignoringOtherApps: true)
         activeView = initialView
         initialPanel.makeFirstResponder(initialView)
         installKeyMonitor()
@@ -294,10 +312,21 @@ public final class OverlayController: NSObject {
     // MARK: - Keyboard
 
     private func installKeyMonitor() {
-        guard keyMonitor == nil else { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            guard let self, self.isActive, !self.isPresentingSavePanel else { return event }
-            return self.handleKey(event) ? nil : event
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+                guard let self, self.isActive, !self.isPresentingSavePanel else { return event }
+                return self.handleKey(event) ? nil : event
+            }
+        }
+        if globalKeyMonitor == nil {
+            // Fallback global Esc listener: even if macOS denies/steals frontmost focus from the
+            // borderless overlay panel, pressing Esc still exits the overlay cleanly.
+            globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+                let keyCode = event.keyCode
+                DispatchQueue.main.async {
+                    _ = self?.handleGlobalEscapeIfNeeded(keyCode: keyCode)
+                }
+            }
         }
     }
 
@@ -306,6 +335,18 @@ public final class OverlayController: NSObject {
             NSEvent.removeMonitor(m)
             keyMonitor = nil
         }
+        if let gm = globalKeyMonitor {
+            NSEvent.removeMonitor(gm)
+            globalKeyMonitor = nil
+        }
+    }
+
+    @discardableResult
+    internal func handleGlobalEscapeIfNeeded(keyCode: UInt16) -> Bool {
+        guard isActive, !isPresentingSavePanel, keyCode == 53 else { return false }
+        if let v = activeView, v.isTextEditing { return false }
+        cancel()
+        return true
     }
 
     internal func handleKey(_ event: NSEvent) -> Bool {
@@ -417,6 +458,7 @@ public final class OverlayController: NSObject {
             p.level = Self.overlayWindowLevel
             p.ignoresMouseEvents = false
         }
+        NSApp.activate(ignoringOtherApps: true)
         for p in panels {
             if p === active.window {
                 p.makeKeyAndOrderFront(nil)
@@ -424,7 +466,6 @@ public final class OverlayController: NSObject {
                 p.orderFrontRegardless()
             }
         }
-        NSApp.activate(ignoringOtherApps: true)
         active.window?.makeFirstResponder(active)
     }
 
@@ -478,7 +519,7 @@ public final class OverlayController: NSObject {
         guard let img = renderedFinalImage(), let v = activeView else { return }
         let rectCG = v.lockedSelection.shifted(by: v.display.frameCG.origin)
         let savedPrimaryHeight = primaryHeight
-        finish()
+        finish(restorePreviousApp: false)
         let controller = PinWindowController(image: img, atScreenRect: rectCG, primaryHeight: savedPrimaryHeight)
         controller.show()
         PinWindowController.retain(controller)
@@ -487,7 +528,7 @@ public final class OverlayController: NSObject {
     public func ocrResult() {
         guard let img = renderedFinalImage() else { return }
         let cb = onOCR
-        finish()
+        finish(restorePreviousApp: false)
         let cancelToken = OCRCancellationToken()
         let resultWindow = OCRResultWindowController.showLoading(text: "识别中…", image: img)
         resultWindow.onClose = {
@@ -514,10 +555,14 @@ public final class OverlayController: NSObject {
     }
 
     public func cancel() {
-        finish()
+        finish(restorePreviousApp: true)
     }
 
     public func finish() {
+        finish(restorePreviousApp: true)
+    }
+
+    internal func finish(restorePreviousApp: Bool) {
         captureGeneration &+= 1
         isPresentingSavePanel = false
         hideTextInputIfNeeded()
@@ -525,8 +570,11 @@ public final class OverlayController: NSObject {
         toolbar?.removeFromSuperview()
         toolbar = nil
         for p in panels {
+            p.ignoresMouseEvents = true
+            p.alphaValue = 0
             p.orderOut(nil)
             p.contentView = nil
+            p.close()
         }
         panels.removeAll()
         views.removeAll()
@@ -534,7 +582,16 @@ public final class OverlayController: NSObject {
         doc = AnnotationDocument()
         state = .idle
         NSCursor.arrow.set()
+        let prevApp = previousFrontmostApp
+        previousFrontmostApp = nil
         onFinish?()
+        if restorePreviousApp,
+           let prevApp,
+           !prevApp.isTerminated,
+           NSApp.isActive,
+           NSApp.windows.allSatisfy({ !$0.isVisible || $0 is PinPanel }) {
+            prevApp.activate(options: [])
+        }
     }
 }
 

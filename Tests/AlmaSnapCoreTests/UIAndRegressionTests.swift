@@ -141,6 +141,110 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(wc.currentTextForCopy, editedWhileCompact)
     }
 
+    @MainActor
+    func testOCRCompactParagraphsFlushesRealNSTextViewAndIMEMarkedText() throws {
+        _ = NSApplication.shared
+        let wc = OCRResultWindowController.show(text: "第一行公圆\n第二行")
+        defer { wc.close() }
+        wc.window?.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.15))
+
+        guard let tv = wc.findTextViewForTesting() else {
+            throw XCTSkip("SwiftUI TextEditor did not materialize an NSTextView in this environment")
+        }
+        wc.window?.makeFirstResponder(tv)
+
+        // Replace "圆" -> "园" using real NSTextView editing APIs.
+        tv.setSelectedRange(NSRange(location: 4, length: 1))
+        tv.deleteBackward(nil)
+        tv.insertText("园", replacementRange: NSRange(location: NSNotFound, length: 0))
+        // Add uncommitted IME marked text at the end (e.g. Chinese Pinyin before pressing Space/Enter).
+        tv.setMarkedText(
+            "散步",
+            selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: NSRange(location: (tv.string as NSString).length, length: 0)
+        )
+        XCTAssertTrue(tv.hasMarkedText())
+
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertTrue(wc.isCompactParagraphsForTesting)
+        XCTAssertFalse(tv.hasMarkedText(), "Merging paragraphs must commit active IME marked text")
+        XCTAssertEqual(wc.currentTextForCopy, "第一行公园第二行散步")
+
+        wc.toggleCompactParagraphsForTesting()
+        XCTAssertFalse(wc.isCompactParagraphsForTesting)
+        XCTAssertEqual(wc.currentTextForCopy, "第一行公园\n第二行散步")
+    }
+
+    @MainActor
+    func testOverlayEnterCopyClosesPanelsAndGlobalEscapeExits() {
+        _ = NSApplication.shared
+        let controller = OverlayController.shared
+        controller.cancel()
+        defer {
+            controller.onFinish = nil
+            controller.cancel()
+        }
+
+        let img = makeTopRedBottomBlueImage(width: 400, height: 300)
+        let display = DisplayInfo(
+            displayID: 1,
+            frameCG: CGRect(x: 0, y: 0, width: 400, height: 300),
+            pixelWidth: 400,
+            pixelHeight: 300,
+            scale: 1,
+            image: img
+        )
+        var finishCount = 0
+        controller.onFinish = { finishCount += 1 }
+        controller.present(displays: [display])
+
+        XCTAssertEqual(controller.state, .selecting)
+        XCTAssertEqual(controller.currentPanels.count, 1)
+        let firstPanel = controller.currentPanels[0]
+        XCTAssertFalse(firstPanel.isOpaque, "OverlayPanel must be non-opaque so detaching contentView cannot flash black")
+
+        // Lock selection via drag and press Enter -> must copy and dismiss panel completely.
+        guard let view = controller.currentActiveView else {
+            XCTFail("Expected active OverlayView")
+            return
+        }
+        view.handleMouseDown(at: CGPoint(x: 40, y: 40))
+        view.handleMouseDragged(to: CGPoint(x: 200, y: 160))
+        view.handleMouseUp(at: CGPoint(x: 200, y: 160))
+        XCTAssertEqual(controller.state, .locked)
+
+        let enterEvent = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        )!
+        XCTAssertTrue(controller.handleKey(enterEvent))
+        XCTAssertEqual(controller.state, .idle)
+        XCTAssertTrue(controller.currentPanels.isEmpty)
+        XCTAssertFalse(firstPanel.isVisible)
+        XCTAssertEqual(firstPanel.alphaValue, 0, accuracy: 0.001)
+        XCTAssertEqual(finishCount, 1)
+
+        // Present again and verify global Esc fallback cancels even when overlay is not frontmost.
+        controller.present(displays: [display])
+        let secondPanel = controller.currentPanels[0]
+        XCTAssertFalse(controller.handleGlobalEscapeIfNeeded(keyCode: 36))
+        XCTAssertEqual(controller.state, .selecting)
+        XCTAssertTrue(controller.handleGlobalEscapeIfNeeded(keyCode: 53))
+        XCTAssertEqual(controller.state, .idle)
+        XCTAssertTrue(controller.currentPanels.isEmpty)
+        XCTAssertFalse(secondPanel.isVisible)
+        XCTAssertEqual(finishCount, 2)
+    }
+
     func testOCRResultWindowSplitViewWithImageAndLines() {
         _ = NSApplication.shared
         let img = makeTopRedBottomBlueImage(width: 200, height: 120)

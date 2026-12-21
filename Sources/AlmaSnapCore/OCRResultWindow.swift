@@ -136,6 +136,7 @@ private struct OCRSplitRootView: View {
     @ObservedObject var state: OCRResultState
     let initialLeftWidth: CGFloat
     let initialRightWidth: CGFloat
+    let onToggleCompactParagraphs: () -> Void
     let onCopyAll: () -> Void
     let onCopyLine: (String) -> Void
     let onCopyImage: () -> Void
@@ -360,7 +361,7 @@ private struct OCRSplitRootView: View {
 
                 if state.hasCopyableContent && !state.isLoading {
                     Button {
-                        state.toggleCompactParagraphs()
+                        onToggleCompactParagraphs()
                     } label: {
                         Label(
                             state.compactParagraphs ? "恢复换行" : "合并换行",
@@ -552,14 +553,66 @@ public final class OCRResultWindowController: NSObject, NSWindowDelegate {
     /// Exposed for testing manual edits and compact-paragraph state transitions.
     internal func setTextForTesting(_ newText: String) {
         state.text = newText
+        if let textView = activeTextView(), textView.string != newText {
+            textView.string = newText
+        }
     }
 
     internal func toggleCompactParagraphsForTesting() {
-        state.toggleCompactParagraphs()
+        toggleCompactParagraphs()
     }
 
     internal var isCompactParagraphsForTesting: Bool {
         state.compactParagraphs
+    }
+
+    internal func findTextViewForTesting() -> NSTextView? {
+        activeTextView()
+    }
+
+    private func toggleCompactParagraphs() {
+        flushActiveTextEditorIfNeeded()
+        state.toggleCompactParagraphs()
+        if let textView = activeTextView(), textView.string != state.text {
+            textView.string = state.text
+        }
+    }
+
+    /// Commit any uncommitted IME composition (e.g. Chinese Pinyin marked text) and synchronize
+    /// the live `NSTextView` string into `state.text` before running toolbar actions, since
+    /// borderless SwiftUI buttons do not resign first responder on macOS.
+    private func flushActiveTextEditorIfNeeded() {
+        guard let textView = activeTextView() else { return }
+        let hadMarkedText = textView.hasMarkedText()
+        if hadMarkedText {
+            textView.unmarkText()
+        }
+        if hadMarkedText || window?.firstResponder === textView {
+            let liveString = textView.string
+            if state.text != liveString {
+                state.text = liveString
+            }
+        }
+    }
+
+    private func activeTextView() -> NSTextView? {
+        if let tv = window?.firstResponder as? NSTextView {
+            return tv
+        }
+        guard let root = window?.contentView else { return nil }
+        return Self.findTextView(in: root)
+    }
+
+    private static func findTextView(in view: NSView) -> NSTextView? {
+        if let tv = view as? NSTextView {
+            return tv
+        }
+        for subview in view.subviews {
+            if let found = findTextView(in: subview) {
+                return found
+            }
+        }
+        return nil
     }
 
     private func build() {
@@ -605,6 +658,7 @@ public final class OCRResultWindowController: NSObject, NSWindowDelegate {
             state: state,
             initialLeftWidth: (size.width * 0.58).rounded(),
             initialRightWidth: (size.width * 0.42).rounded(),
+            onToggleCompactParagraphs: { [weak self] in self?.toggleCompactParagraphs() },
             onCopyAll: { [weak self] in self?.copyAll() },
             onCopyLine: { [weak self] lineText in self?.copyString(lineText) },
             onCopyImage: { [weak self] in self?.copyImage() },
@@ -623,6 +677,7 @@ public final class OCRResultWindowController: NSObject, NSWindowDelegate {
     }
 
     @objc public func copyAll() {
+        flushActiveTextEditorIfNeeded()
         let content = currentTextForCopy
         guard !content.isEmpty else { return }
         copyString(content)

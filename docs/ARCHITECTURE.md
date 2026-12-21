@@ -72,5 +72,7 @@ scripts/build_app.sh             # Release 构建、打包 .app 与本地证书/
 5. **Swift 6 类型检查性能**：工具栏宽度等长算术表达式（如 `ToolbarView.estimatedWidth()`）应拆分为显式逐项累加，避免触发编译器类型检查超时。
 6. **OCR 等待反馈**：Vision 首次加载模型较慢，需先弹出「识别中…」窗口并在结果返回后原地刷新。
 7. **像素取色性能**：放大镜实时取色 `hexColor` 必须对目标像素执行 `1×1` `cropping(to:)` 读取，禁止整图扫描。
+8. **遮罩彻底销毁、全局 `Esc` 兜底与焦点归还（核心防回归）**：`OverlayPanel` 必须保持 `isOpaque = false` 与 `isReleasedWhenClosed = false`；弹出遮罩时先 `NSApp.activate` 再 `makeKeyAndOrderFront`；遮罩期间同时维护本地按键监听与全局 `Esc` 兜底监听；`OverlayController.finish()` 必须按 `ignoresMouseEvents = true` → `alphaValue = 0` → `orderOut` → `contentView = nil` → `close()` 完整清理，退出后恢复箭头光标、重置双击检测器，并在复制/保存/取消路径将前台焦点归还给截图前的 App（由 `testOverlayEnterCopyClosesPanelsAndGlobalEscapeExits` 守卫）。
+9. **OCR 编辑器与中文 IME 同步**：无边框 SwiftUI 按钮点击不会令底层 `NSTextView` 失焦；在「合并换行 / 恢复换行 / 复制全部」前必须先提交输入法 `markedText` 并同步 `NSTextView.string` 到 `state.text`，变更后再写回 `NSTextView`（由 `testOCRCompactParagraphsFlushesRealNSTextViewAndIMEMarkedText` 守卫）。
 
 > 测试矩阵、Release 打包流程与 E2E 验证说明详见 [`docs/TESTING.md`](TESTING.md)。

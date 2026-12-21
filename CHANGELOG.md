@@ -5,7 +5,8 @@ All notable changes to AlmaSnap will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
-- **OCR paragraph merge preserves manual edits**: Merging and restoring line breaks in the OCR result window keeps text edited in the editor instead of overwriting it with the initial recognition text.
+- **Overlay dismissal & global Escape fallback**: Close overlay panels non-opaquely on exit, return frontmost focus to the previous app after copy/save/cancel, reset the double-tap detector on overlay finish, and add a global `Esc` fallback listener so the capture overlay can never get stuck even if focus is lost.
+- **OCR paragraph merge preserves manual edits & IME input**: Merging, restoring, or copying in the OCR result window flushes active `NSTextView` / IME composition first and keeps manual edits instead of overwriting them with the initial recognition text.
 - **Atomic relocation without downgrades**: Moving into Applications stages a same-volume copy and replaces the existing bundle atomically, refuses to overwrite a newer installed version with an older one, and clears the quarantine attribute on the installed bundle after replacement.
 - **Standard sRGB color sampling**: `hexColor` always converts sampled pixels into standard 8-bit sRGB HEX (including Display P3 captures) and safely rejects non-finite or negative coordinates.
 - **Deterministic cursor restore**: Exiting the capture overlay restores the arrow cursor from `OverlayController.finish()`.
