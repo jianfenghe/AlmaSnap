@@ -4,6 +4,18 @@
 
 A lightweight, native macOS menu-bar screenshot, annotation, pin-to-screen, and offline OCR utility built with Swift, ScreenCaptureKit, and Vision.
 
+## Demo
+
+<p align="center">
+  <a href="docs/assets/region-annotate.png"><img src="docs/assets/region-annotate.png" alt="AlmaSnap region capture with annotation toolbar" width="100%"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/ocr-split.png"><img src="docs/assets/ocr-split.png" alt="AlmaSnap offline OCR split view" width="92%"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/quick-settings.png"><img src="docs/assets/quick-settings.png" alt="AlmaSnap shortcut and trigger settings" width="76%"></a>
+</p>
+
 ## Features
 
 - **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to `⌘` / `⌥` / `⌃` / `⇧` left/right), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⇧V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).

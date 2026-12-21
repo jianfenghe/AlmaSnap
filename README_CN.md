@@ -4,6 +4,18 @@
 
 轻量原生 macOS 菜单栏截图、标注、贴图与离线 OCR 工具。基于 Swift + ScreenCaptureKit + Vision 构建，纯本地离线运行，无任何网络请求或遥测。
 
+## 界面预览
+
+<p align="center">
+  <a href="docs/assets/region-annotate.png"><img src="docs/assets/region-annotate.png" alt="AlmaSnap 区域选区与标注工具栏" width="100%"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/ocr-split.png"><img src="docs/assets/ocr-split.png" alt="AlmaSnap 离线 OCR 左图右文对照窗" width="92%"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/quick-settings.png"><img src="docs/assets/quick-settings.png" alt="AlmaSnap 快捷控制与快捷键设置" width="76%"></a>
+</p>
+
 ## 快速开始
 
 ```bash
