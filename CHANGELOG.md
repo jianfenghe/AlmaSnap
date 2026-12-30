@@ -2,6 +2,11 @@
 
 All notable changes to AlmaSnap will be documented in this file.
 
+## [v0.1.4-wen]
+
+### Changed
+- **Toolbar confirm and cancel order**: The trailing cancel `xmark` is now a green checkmark that copies and finishes the capture. The cancel `xmark` sits immediately after the OCR button.
+
 ## [v0.1.3] - 2026-12-21
 
 ### Changed

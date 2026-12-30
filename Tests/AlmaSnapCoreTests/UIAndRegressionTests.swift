@@ -281,6 +281,20 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(tb.frame.width, ToolbarView.estimatedWidth())
     }
 
+    func testToolbarPlacesCancelAfterOCRAndConfirmCheckmarkLast() {
+        let tb = ToolbarView(width: ToolbarView.estimatedWidth())
+        let buttons = tb.subviews.compactMap { $0 as? NSButton }.filter { $0.toolTip != nil }
+        let tips = buttons.sorted { $0.frame.minX < $1.frame.minX }.compactMap(\.toolTip)
+        guard let ocrIndex = tips.firstIndex(of: "提取文字 I"),
+              let cancelIndex = tips.firstIndex(of: "取消 Esc"),
+              let confirmIndex = tips.firstIndex(of: "完成并复制 Enter") else {
+            return XCTFail("Toolbar is missing OCR, cancel, or confirm buttons: \(tips)")
+        }
+        XCTAssertEqual(cancelIndex, ocrIndex + 1)
+        XCTAssertEqual(confirmIndex, cancelIndex + 1)
+        XCTAssertEqual(confirmIndex, tips.count - 1)
+    }
+
     func testOverlaySelectionSupportsResizeMoveWidenedBorderAndAnnotationShift() {
         let img = makeTopRedBottomBlueImage(width: 400, height: 400)
         let display = DisplayInfo(

@@ -172,7 +172,10 @@ public final class ToolbarView: NSView {
 
         x = addSeparator(at: x, y: y)
         let cancelB = makeButton("xmark", tooltip: "取消 Esc", action: #selector(cancelClicked))
-        cancelB.frame.origin = CGPoint(x: x, y: y); addSubview(cancelB); x += step + 4
+        cancelB.frame.origin = CGPoint(x: x, y: y); addSubview(cancelB); x += step
+        let confirmB = makeButton("checkmark", tooltip: "完成并复制 Enter", action: #selector(confirmClicked))
+        confirmB.contentTintColor = NSColor.systemGreen
+        confirmB.frame.origin = CGPoint(x: x, y: y); addSubview(confirmB); x += step + 4
 
         self.setFrameSize(NSSize(width: x, height: Self.height))
         setSelectedTool(nil)
@@ -244,6 +247,7 @@ public final class ToolbarView: NSView {
     @objc private func pinClicked() { onPin?() }
     @objc private func ocrClicked() { onOCR?() }
     @objc private func cancelClicked() { onCancel?() }
+    @objc private func confirmClicked() { onCopy?() }
 
     /// Total width of the toolbar as laid out (keep in sync with `build()`).
     public static func estimatedWidth() -> CGFloat {
@@ -258,7 +262,7 @@ public final class ToolbarView: NSView {
         w += 8
         w += 4 * 34
         w += 8
-        w += 34 + 4
+        w += 2 * 34 + 4
         return w
     }
 }
