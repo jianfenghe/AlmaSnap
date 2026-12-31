@@ -9,7 +9,7 @@ public enum AnnotationTool: Int, CaseIterable {
         case .ellipse: return "circle"
         case .arrow: return "arrow.up.right"
         case .pen: return "pencil.tip"
-        case .mosaic: return "square.grid.3x3.fill"
+        case .mosaic: return "qrcode"
         case .text: return "textformat"
         case .step: return "1.circle"
         }
@@ -44,7 +44,9 @@ public final class ToolbarView: NSView {
 
     private var selectedTool: AnnotationTool?
     private var toolButtons: [AnnotationTool: NSButton] = [:]
-    private var colorButtons: [NSButton] = []
+    private var colorButton: NSButton!
+    private var currentColor: RGBA = .red
+    private var colorPopover: NSPopover?
     private var undoButton: NSButton!
     private var redoButton: NSButton!
     private var widthButton: NSButton!
@@ -129,23 +131,15 @@ public final class ToolbarView: NSView {
         x += 4
         x = addSeparator(at: x, y: y)
 
-        for (i, c) in RGBA.palette.enumerated() {
-            let b = NSButton(frame: NSRect(x: x, y: y + 7, width: 18, height: 18))
-            b.isBordered = false
-            b.title = ""
-            b.wantsLayer = true
-            b.layer?.backgroundColor = c.nsColor.cgColor
-            b.layer?.cornerRadius = 9
-            b.layer?.borderWidth = 1
-            b.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.5).cgColor
-            b.tag = i
-            b.target = self
-            b.action = #selector(colorClicked(_:))
-            b.toolTip = "颜色 \(c.hexString)"
-            addSubview(b)
-            colorButtons.append(b)
-            x += 22
-        }
+        colorButton = NSButton(frame: NSRect(x: x, y: y, width: 32, height: 32))
+        colorButton.isBordered = false
+        colorButton.title = ""
+        colorButton.wantsLayer = true
+        colorButton.target = self
+        colorButton.action = #selector(colorButtonClicked)
+        colorButton.toolTip = "颜色"
+        addSubview(colorButton)
+        x += step
         x += 4
         x = addSeparator(at: x, y: y)
 
@@ -169,12 +163,12 @@ public final class ToolbarView: NSView {
         pinB.frame.origin = CGPoint(x: x, y: y); addSubview(pinB); x += step
         let ocrB = makeButton("text.viewfinder", tooltip: "提取文字 I", action: #selector(ocrClicked))
         ocrB.frame.origin = CGPoint(x: x, y: y); addSubview(ocrB); x += step
-
-        x = addSeparator(at: x, y: y)
         let cancelB = makeButton("xmark", tooltip: "取消 Esc", action: #selector(cancelClicked))
         cancelB.frame.origin = CGPoint(x: x, y: y); addSubview(cancelB); x += step
+
+        x = addSeparator(at: x, y: y)
         let confirmB = makeButton("checkmark", tooltip: "完成并复制 Enter", action: #selector(confirmClicked))
-        confirmB.contentTintColor = NSColor.systemGreen
+        confirmB.contentTintColor = .white
         confirmB.frame.origin = CGPoint(x: x, y: y); addSubview(confirmB); x += step + 4
 
         self.setFrameSize(NSSize(width: x, height: Self.height))
@@ -200,11 +194,18 @@ public final class ToolbarView: NSView {
     }
 
     public func setColor(_ color: RGBA) {
-        for (i, b) in colorButtons.enumerated() where i < RGBA.palette.count {
-            let c = RGBA.palette[i]
-            b.layer?.borderWidth = (c == color) ? 2.5 : 1
-            b.layer?.borderColor = (c == color) ? NSColor.white.cgColor : NSColor(calibratedWhite: 1, alpha: 0.5).cgColor
-        }
+        currentColor = color
+        guard let colorButton else { return }
+        let inset: CGFloat = 7
+        let circle = CALayer()
+        circle.frame = CGRect(x: inset, y: inset, width: 18, height: 18)
+        circle.backgroundColor = color.nsColor.cgColor
+        circle.cornerRadius = 9
+        circle.borderWidth = 1.5
+        circle.borderColor = NSColor.white.cgColor
+        colorButton.layer?.sublayers?.forEach { $0.removeFromSuperlayer() }
+        colorButton.layer?.addSublayer(circle)
+        colorButton.toolTip = "颜色 \(color.hexString)"
     }
 
     public func setLineWidthIndex(_ index: Int) {
@@ -232,11 +233,47 @@ public final class ToolbarView: NSView {
         onSelectTool?(next)
     }
 
+    @objc private func colorButtonClicked() {
+        if colorPopover?.isShown == true {
+            colorPopover?.close()
+            return
+        }
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = makeColorPickerController()
+        popover.show(relativeTo: colorButton.bounds, of: colorButton, preferredEdge: .maxY)
+        colorPopover = popover
+    }
+
+    private func makeColorPickerController() -> NSViewController {
+        let controller = NSViewController()
+        let width = CGFloat(RGBA.palette.count) * 28 + 16
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 40))
+        for (i, color) in RGBA.palette.enumerated() {
+            let button = NSButton(frame: NSRect(x: 8 + CGFloat(i) * 28, y: 11, width: 18, height: 18))
+            button.isBordered = false
+            button.title = ""
+            button.wantsLayer = true
+            button.layer?.backgroundColor = color.nsColor.cgColor
+            button.layer?.cornerRadius = 9
+            button.layer?.borderWidth = (color == currentColor) ? 2.5 : 1
+            button.layer?.borderColor = NSColor.white.cgColor
+            button.tag = i
+            button.target = self
+            button.action = #selector(colorClicked(_:))
+            button.toolTip = "颜色 \(color.hexString)"
+            view.addSubview(button)
+        }
+        controller.view = view
+        return controller
+    }
+
     @objc private func colorClicked(_ sender: NSButton) {
         guard sender.tag >= 0, sender.tag < RGBA.palette.count else { return }
         let c = RGBA.palette[sender.tag]
         setColor(c)
         onSelectColor?(c)
+        colorPopover?.close()
     }
 
     @objc private func widthClicked() { onCycleWidth?() }
@@ -254,15 +291,15 @@ public final class ToolbarView: NSView {
         var w: CGFloat = 8
         w += CGFloat(AnnotationTool.allCases.count) * 34
         w += 4 + 8
-        w += CGFloat(RGBA.palette.count) * 22
+        w += 34
         w += 4 + 8
         w += 34
         w += 8
         w += 2 * 34
         w += 8
-        w += 4 * 34
+        w += 5 * 34
         w += 8
-        w += 2 * 34 + 4
+        w += 34 + 4
         return w
     }
 }

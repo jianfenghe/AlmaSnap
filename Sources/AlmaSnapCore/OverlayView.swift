@@ -669,7 +669,14 @@ public final class OverlayView: NSView {
                     drawCGImage(committed, in: sel, ctx: ctx)
                 }
                 if let live = liveAnnotation {
-                    drawAnnotationsInSelection([live], in: ctx, selection: sel, source: committed ?? base, preferSourceForMosaic: true)
+                    if live.isMosaic {
+                        // Keep strokes and shapes above the live mosaic preview.
+                        drawAnnotationsInSelection([live], in: ctx, selection: sel, source: base, preferSourceForMosaic: true)
+                        let overlays = annotations.filter { !$0.isMosaic }
+                        drawAnnotationsInSelection(overlays, in: ctx, selection: sel, source: committed ?? base, preferSourceForMosaic: true)
+                    } else {
+                        drawAnnotationsInSelection([live], in: ctx, selection: sel, source: committed ?? base, preferSourceForMosaic: true)
+                    }
                 }
             }
         }

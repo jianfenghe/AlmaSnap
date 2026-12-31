@@ -144,12 +144,29 @@ final class AnnotationTests: XCTestCase {
             .rect(CGRect(x: 42, y: 10, width: 16, height: 16), color: .red, lineWidth: 4),
             .mosaic(rect: CGRect(x: 34, y: 0, width: 32, height: 80), blockSize: 32)
         ])
-        // Block x=34..66 spans both white and black (plus red rect), so box-averaged pixel must be mid-tone (neither pure 0 nor pure 255)
+        // Block x=34..66 spans both white and black, so box-averaged pixel must be mid-tone (neither pure 0 nor pure 255)
         let a = pixel(out, x: 36, y: 50)
         let b = pixel(out, x: 60, y: 50)
         XCTAssertEqual(a.0, b.0)
         XCTAssertGreaterThan(a.0, 50)
         XCTAssertLessThan(a.0, 200)
+    }
+
+    func testMosaicKeepsStrokeAnnotationsVisibleAboveRedaction() {
+        let img = makeImage()
+        let out = AnnotationRenderer.render(base: img, annotations: [
+            .rect(CGRect(x: 20, y: 20, width: 40, height: 40), color: .red, lineWidth: 4),
+            .ellipse(CGRect(x: 24, y: 24, width: 32, height: 32), color: .blue, lineWidth: 4),
+            .pen(points: [CGPoint(x: 10, y: 70), CGPoint(x: 70, y: 70)], color: .green, lineWidth: 4),
+            .mosaic(rect: CGRect(x: 0, y: 0, width: 80, height: 80), blockSize: 16)
+        ])
+        let rectPx = pixel(out, x: 20, y: 40)
+        XCTAssertGreaterThan(rectPx.0, 200)
+        XCTAssertLessThan(rectPx.1, 80)
+        let ellipsePx = pixel(out, x: 40, y: 24)
+        XCTAssertGreaterThan(ellipsePx.2, 180)
+        let penPx = pixel(out, x: 40, y: 70)
+        XCTAssertGreaterThan(penPx.1, 150)
     }
 
     func testTextAndMultilineRendered() {

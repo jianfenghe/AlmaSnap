@@ -293,6 +293,8 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(cancelIndex, ocrIndex + 1)
         XCTAssertEqual(confirmIndex, cancelIndex + 1)
         XCTAssertEqual(confirmIndex, tips.count - 1)
+        let confirm = buttons.first { $0.toolTip == "完成并复制 Enter" }
+        XCTAssertEqual(confirm?.contentTintColor, .white)
     }
 
     func testOverlaySelectionSupportsResizeMoveWidenedBorderAndAnnotationShift() {

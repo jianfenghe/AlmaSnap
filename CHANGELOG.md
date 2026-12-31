@@ -5,7 +5,12 @@ All notable changes to AlmaSnap will be documented in this file.
 ## [v0.1.4-wen]
 
 ### Changed
-- **Toolbar confirm and cancel order**: The trailing cancel `xmark` is now a green checkmark that copies and finishes the capture. The cancel `xmark` sits immediately after the OCR button.
+- **Toolbar confirm and cancel order**: The trailing action is now a checkmark that copies and finishes the capture.
+- **White confirm checkmark**: The confirm checkmark uses the same white tint as the other toolbar icons.
+- **Cancel placement**: The cancel `xmark` sits to the right of the OCR button and to the left of the trailing separator.
+- **Compact color picker**: The six inline color dots are collapsed into one current-color button that opens a secondary palette.
+- **Mosaic icon**: The mosaic tool uses a QR-style icon.
+- **Mosaic stacking**: Rectangles, ellipses, arrows, pen strokes, text, and step markers stay above mosaic redaction.
 
 ## [v0.1.3] - 2026-12-21
 

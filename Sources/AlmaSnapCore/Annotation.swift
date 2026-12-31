@@ -108,6 +108,11 @@ public enum Annotation: Equatable {
         }
     }
 
+    public var isMosaic: Bool {
+        if case .mosaic = self { return true }
+        return false
+    }
+
     /// Whether this annotation supports interactive selection, dragging, or editing.
     public var isEditable: Bool {
         switch self {
@@ -304,8 +309,10 @@ public enum AnnotationRenderer {
     ) {
         let fallbackSize = source.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
         let size = canvasSize ?? fallbackSize
+        // Mosaic stays under strokes and shapes so later redaction does not hide lines, boxes, or ellipses.
+        let ordered = annotations.filter(\.isMosaic) + annotations.filter { !$0.isMosaic }
 
-        for a in annotations {
+        for a in ordered {
             switch a {
             case .rect(let r, let color, let lw):
                 if r.width <= lw || r.height <= lw {
