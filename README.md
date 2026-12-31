@@ -19,7 +19,7 @@ A lightweight, native macOS menu-bar screenshot, annotation, pin-to-screen, and 
 ## Features
 
 - **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, or `⇧`, or disabled), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⌘V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).
-- **Smart Selection**: Hover over windows to highlight and click-to-capture, or drag freely with an 8× pixel magnifier, HEX color picker, and live pixel dimensions. Resize or drag locked selections via 8 handles.
+- **Smart Selection**: Hover over windows to highlight and click-to-capture, or drag freely. The selection crosshair shows an 8× pixel magnifier with HEX color and `x, y` coordinates, plus live pixel dimensions while dragging. Resize or drag locked selections via 8 handles.
 - **Rich Annotations & Editing**: Rectangles (`R`), Ellipses (`O`), Tapered Arrows (`A`) with draggable endpoints, Freehand Pen (`P`), Mosaic (`M`), Inline Text (`T`), and Auto-incrementing Numbered Steps (`N`). Move, resize, and re-edit text inline with full Undo/Redo (`⌘Z` / `⇧⌘Z`). Rectangle, ellipse, and pen share one toolbar picker; color and line width share one secondary popover.
 - **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu. Clipboard pins that match the last AlmaSnap capture reopen at that screenshot origin.
 - **Local Vision OCR (`I`)**: Split-view window with interactive line overlays on the left and editable text on the right, executed inside an isolated `--ocr-worker` subprocess so model memory is reclaimed immediately after recognition.
@@ -51,7 +51,7 @@ open dist/AlmaSnap.app          # Or double-click dist/AlmaSnap.app in Finder
 
 > During development you can also run the binary directly from a terminal with `./dist/AlmaSnap.app/Contents/MacOS/AlmaSnap`; it inherits the terminal's permission grants.
 
-After launch, a viewfinder icon appears in the menu bar (no Dock icon). Opening `AlmaSnap.app` again brings up the quick control & shortcut settings panel.
+After launch, a viewfinder icon appears in the menu bar (no Dock icon). Only one AlmaSnap process stays running; opening `AlmaSnap.app` again activates that instance and brings up the quick control & shortcut settings panel.
 
 ## Shortcuts & Actions
 
@@ -62,6 +62,7 @@ After launch, a viewfinder icon appears in the menu bar (no Dock icon). Opening 
 | Region Capture | **Double-tap `⌘`** (configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, `⇧`, or off) or **`⌥⇧A`** (customizable) |
 | Fullscreen Capture & Copy | **`⌥⇧⌘A`** (customizable) |
 | Pin Image from Clipboard | **`⌥⌘V`** (customizable) |
+| Copy Pixel Color | **`S`** during capture (customizable) |
 | URL Schemes | `open almasnap://capture` / `almasnap://fullscreen` / `almasnap://pin` |
 | Tools | `R` (Rect) · `O` (Ellipse) · `A` (Arrow) · `P` (Pen) · `M` (Mosaic) · `T` (Text) · `N` (Step) |
 | Undo / Redo | **`⌘Z`** / **`⇧⌘Z`** |

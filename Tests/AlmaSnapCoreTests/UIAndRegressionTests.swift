@@ -68,6 +68,38 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertGreaterThan(magBottom[2], 0.8, "Magnifier bottom should be blue (upright), got \(magBottom)")
     }
 
+    func testMagnifierFollowsCrosshairBeforeSelectionLocked() {
+        let img = makeTopRedBottomBlueImage(width: 200, height: 200)
+        let display = DisplayInfo(displayID: 1,
+                                  frameCG: CGRect(x: 0, y: 0, width: 200, height: 200),
+                                  pixelWidth: 200, pixelHeight: 200, scale: 1, image: img)
+        let view = OverlayView(display: display)
+        XCTAssertFalse(view.shouldShowMagnifier)
+
+        view.armHoverAfterPointerMotion(from: CGPoint(x: 40, y: 40))
+        XCTAssertTrue(view.shouldShowMagnifier)
+        XCTAssertNil(view.hoveredWindowRect)
+
+        view.handleMouseMoved(to: CGPoint(x: 40, y: 40))
+        XCTAssertTrue(view.shouldShowMagnifier)
+        XCTAssertFalse(view.isLocked)
+        XCTAssertEqual(view.copyColorShortcutHint(), "s 复制")
+        view.copyColorHotKey = nil
+        XCTAssertNil(view.copyColorShortcutHint())
+        view.copyColorHotKey = .defaultCopyColor
+
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            return XCTFail("Failed to cache overlay display")
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let cached = rep.cgImage, let buf = PixelBuffer(image: cached) else {
+            return XCTFail("Failed to read cached overlay pixels")
+        }
+        // Magnifier sits to the lower-right of (40,40): origin ≈ (62,62), size 110.
+        let mag = buf.color(x: 90, y: 90).components!
+        XCTAssertGreaterThan(mag[0] + mag[1] + mag[2], 0.4, "Crosshair magnifier should paint an opaque loupe, got \(mag)")
+    }
+
     func testToolbarPlacementPrefersBelowThenAboveThenInside() {
         let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
         let tbSize = CGSize(width: 668, height: 44)
@@ -1846,6 +1878,56 @@ final class UIAndRegressionTests: XCTestCase {
         } else {
             XCTAssertEqual(view.currentTool, .rect)
         }
+    }
+
+    @MainActor
+    func testCopyColorShortcutCopiesCurrentPixelHexAndKeepsOverlayOpen() throws {
+        _ = NSApplication.shared
+        let controller = OverlayController.shared
+        controller.finish()
+        defer { controller.finish() }
+        controller.overlayShortcutSettingsOverride = .defaults
+
+        let img = makeTopRedBottomBlueImage(width: 200, height: 200)
+        let display = DisplayInfo(
+            displayID: 1,
+            frameCG: CGRect(x: 0, y: 0, width: 200, height: 200),
+            pixelWidth: 200,
+            pixelHeight: 200,
+            scale: 1,
+            image: img
+        )
+        controller.present(displays: [display])
+        XCTAssertEqual(controller.state, .selecting)
+        guard let view = controller.currentActiveView else {
+            return XCTFail("Expected active view")
+        }
+        view.handleMouseMoved(to: CGPoint(x: 10, y: 10))
+        XCTAssertEqual(view.currentPointerHexColor(), "#FF0000")
+
+        let previous = NSPasteboard.general.string(forType: .string)
+        defer {
+            NSPasteboard.general.clearContents()
+            if let previous {
+                NSPasteboard.general.setString(previous, forType: .string)
+            }
+        }
+
+        let keyS = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "s",
+            charactersIgnoringModifiers: "s",
+            isARepeat: false,
+            keyCode: 1
+        ))
+        XCTAssertTrue(controller.handleKey(keyS))
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "#FF0000")
+        XCTAssertEqual(controller.state, .selecting, "Copying a pixel color must keep the capture overlay open")
     }
 
     @MainActor

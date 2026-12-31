@@ -41,6 +41,9 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         setupMainMenu()
         setupStatusItem()
         applyTriggerSettings(openGuideIfMissingAccessibility: false)
+        SingleInstanceGuard.shared.startWatchingReopenRequests { [weak self] urls in
+            self?.handleSingleInstanceHandoff(urls: urls)
+        }
 
         if ApplicationsRelocation.promptAndRelocateIfNeeded() {
             return
@@ -67,6 +70,17 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             isAppBundle: Bundle.main.bundleURL.pathExtension == "app"
         )
         return true
+    }
+
+    internal func handleSingleInstanceHandoff(urls: [URL]) {
+        if !urls.isEmpty {
+            application(NSApp, open: urls)
+            return
+        }
+        handleReopen(
+            hasScreenPermission: CaptureService.hasPermission(),
+            isAppBundle: Bundle.main.bundleURL.pathExtension == "app"
+        )
     }
 
     internal func handleReopen(hasScreenPermission: Bool, isAppBundle: Bool) {

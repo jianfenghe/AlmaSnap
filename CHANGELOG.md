@@ -17,6 +17,10 @@ All notable changes to AlmaSnap will be documented in this file.
 - **Shape tool memory**: After the selection locks, the last rectangle, ellipse, or pen tool is selected automatically; the first use defaults to rectangle.
 - **Selectable mosaic**: Dragging a mosaic box shows a border immediately in the current color at 30% opacity; the mosaic tool can still select existing mosaics, which can be moved or resized, and the border disappears when it loses focus.
 - **Clipboard pin placement**: Pinning a clipboard image that matches the last AlmaSnap capture restores that screenshot origin; other images pin at the pointer.
+- **Crosshair magnifier**: Region capture now shows a loupe beside the crosshair as soon as selection starts, with pixel coordinates and the current pixel color.
+- **Copy pixel color shortcut**: During capture, `S` copies the current pixel HEX value; the shortcut is configurable in shortcut settings.
+- **Copy color hint**: The magnifier shows a small hint based on the current copy-color shortcut, such as `s 复制`.
+- **Single instance**: Launching AlmaSnap again activates the already running process instead of opening a second menu-bar instance.
 
 ## [v0.1.3] - 2026-12-21
 

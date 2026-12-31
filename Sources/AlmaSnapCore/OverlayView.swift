@@ -184,6 +184,10 @@ public final class OverlayView: NSView {
     private var editingAnnotationIndex: Int?
     private var hoveredAnnotationHandle: AnnotationHandle?
     private var mouseLoc: CGPoint?
+    private var copiedColorHint: String?
+    private var copiedColorHintWorkItem: DispatchWorkItem?
+    /// Overlay-local shortcut used to copy the current pixel color; `nil` hides the magnifier hint.
+    public var copyColorHotKey: HotKeyCombo? = .defaultCopyColor
     private var trackingArea: NSTrackingArea?
 
     // Inline text editing
@@ -333,6 +337,11 @@ public final class OverlayView: NSView {
     public func armHoverAfterPointerMotion(from initialPoint: CGPoint) {
         awaitingInitialHoverMotionFrom = initialPoint
         clearHover()
+        // Show the crosshair loupe immediately at the current pointer; hover highlight still waits for motion.
+        if bounds.contains(initialPoint) {
+            mouseLoc = initialPoint
+            needsDisplay = true
+        }
     }
 
     public func clearHover(disarmInitialWait: Bool = false) {
@@ -452,6 +461,10 @@ public final class OverlayView: NSView {
 
     public override func cursorUpdate(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        if bounds.contains(p) {
+            mouseLoc = p
+            if !isLocked { needsDisplay = true }
+        }
         updateCursor(at: p)
     }
 
@@ -481,9 +494,7 @@ public final class OverlayView: NSView {
         let winPoint = win.mouseLocationOutsideOfEventStream
         let viewPoint = convert(winPoint, from: nil)
         if bounds.contains(viewPoint) {
-            if isLocked {
-                mouseLoc = viewPoint
-            }
+            mouseLoc = viewPoint
             updateCursor(at: viewPoint)
         }
     }
@@ -788,10 +799,41 @@ public final class OverlayView: NSView {
             }
         }
 
-        // 5. Magnifier while freeform-dragging initial selection or actively resizing edges/corners.
-        if ((isFreeformDragging && !isLocked) || (isLocked && isResizingSelection)), let m = mouseLoc {
+        // 5. Magnifier follows the crosshair during selection, freeform drag, and locked resize.
+        if shouldShowMagnifier, let m = mouseLoc {
             drawMagnifier(at: m, in: ctx)
         }
+
+        if let hint = copiedColorHint {
+            let anchor = mouseLoc ?? CGPoint(x: bounds.midX, y: bounds.midY)
+            drawBadge(text: "已复制 \(hint)", at: CGPoint(x: anchor.x + 18, y: anchor.y + 18), alignAbove: false)
+        }
+    }
+
+    /// HEX color of the frozen screenshot pixel currently under the pointer.
+    public func currentPointerHexColor() -> String? {
+        guard let m = mouseLoc else { return nil }
+        let px = Int((m.x * display.effectiveScaleX).rounded(.down))
+        let py = Int((m.y * display.effectiveScaleY).rounded(.down))
+        return hexColor(at: CGPoint(x: px, y: py), in: display.image)
+    }
+
+    /// Small magnifier hint such as `s 复制`, following the configured shortcut.
+    public func copyColorShortcutHint() -> String? {
+        guard let copyColorHotKey else { return nil }
+        return "\(copyColorHotKey.displayString.lowercased()) 复制"
+    }
+
+    public func showCopiedColorHint(_ hex: String) {
+        copiedColorHint = hex
+        needsDisplay = true
+        copiedColorHintWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.copiedColorHint = nil
+            self?.needsDisplay = true
+        }
+        copiedColorHintWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
     private func drawBadge(text: String, at p: CGPoint, alignAbove: Bool) {
@@ -810,13 +852,21 @@ public final class OverlayView: NSView {
         str.draw(at: CGPoint(x: origin.x + 5, y: origin.y + 3))
     }
 
+    /// True while the crosshair selection loupe should follow the pointer.
+    public var shouldShowMagnifier: Bool {
+        if isOtherDisplayLocked { return false }
+        if !isLocked { return mouseLoc != nil }
+        return isResizingSelection
+    }
+
     /// Draw an upright 8x pixel magnifier centered on the cursor's pixel without edge stretching.
     public func drawMagnifier(at m: CGPoint, in ctx: CGContext) {
         let boxSize: CGFloat = 110
         let offset: CGFloat = 22
         var origin = CGPoint(x: m.x + offset, y: m.y + offset)
         if origin.x + boxSize > bounds.width - 4 { origin.x = m.x - offset - boxSize }
-        if origin.y + boxSize + 24 > bounds.height - 4 { origin.y = m.y - offset - boxSize }
+        let labelReserve: CGFloat = copyColorHotKey == nil ? 24 : 42
+        if origin.y + boxSize + labelReserve > bounds.height - 4 { origin.y = m.y - offset - boxSize }
         origin.x = max(4, min(origin.x, bounds.width - boxSize - 4))
         origin.y = max(4, min(origin.y, bounds.height - boxSize - 4))
         let box = CGRect(origin: origin, size: CGSize(width: boxSize, height: boxSize))
@@ -886,16 +936,31 @@ public final class OverlayView: NSView {
         ]
         let str = NSAttributedString(string: "\(hex)  \(px),\(py)", attributes: attrs)
         let s = str.size()
-        let labelW = s.width + 10
+        let hintText = copyColorShortcutHint()
+        let hintAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.88)
+        ]
+        let hintStr = hintText.map { NSAttributedString(string: $0, attributes: hintAttrs) }
+        let hintSize = hintStr?.size() ?? .zero
+        let labelW = max(s.width, hintSize.width) + 10
         let labelH = s.height + 4
+        let hintH = hintStr == nil ? 0 : hintSize.height + 4
+        let stackH = labelH + (hintStr == nil ? 0 : 2 + hintH)
         let labelX = max(4, min(box.minX, bounds.width - labelW - 4))
-        let labelY = (box.maxY + 4 + labelH <= bounds.height - 4)
+        let labelY = (box.maxY + 4 + stackH <= bounds.height - 4)
             ? (box.maxY + 4)
-            : max(4, box.minY - 4 - labelH)
+            : max(4, box.minY - 4 - stackH)
         let labelRect = CGRect(x: labelX, y: labelY, width: labelW, height: labelH)
         NSColor(calibratedWhite: 0.1, alpha: 0.85).setFill()
         NSBezierPath(roundedRect: labelRect, xRadius: 4, yRadius: 4).fill()
         str.draw(at: CGPoint(x: labelRect.minX + 5, y: labelRect.minY + 2))
+        if let hintStr {
+            let hintRect = CGRect(x: labelX, y: labelRect.maxY + 2, width: labelW, height: hintH)
+            NSColor(calibratedWhite: 0.1, alpha: 0.85).setFill()
+            NSBezierPath(roundedRect: hintRect, xRadius: 4, yRadius: 4).fill()
+            hintStr.draw(at: CGPoint(x: hintRect.minX + 5, y: hintRect.minY + 2))
+        }
     }
 
     // MARK: - Annotation handles, hit-testing & selection overlay
@@ -1255,6 +1320,8 @@ public final class OverlayView: NSView {
             if isFreeformDragging { needsDisplay = true }
             return
         }
+        // Keep the crosshair magnifier, coordinates, and pixel color in sync with pointer motion.
+        needsDisplay = true
         if let initialOrigin = awaitingInitialHoverMotionFrom {
             if hypot(p.x - initialOrigin.x, p.y - initialOrigin.y) < Self.initialHoverActivationDistance {
                 return
@@ -1267,7 +1334,6 @@ public final class OverlayView: NSView {
                 onHoverActivated?()
             }
             hoveredWindowRect = nextHover
-            needsDisplay = true
         }
     }
 

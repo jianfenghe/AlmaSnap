@@ -50,6 +50,8 @@ public final class OverlayController: NSObject {
     public var onOCR: ((CGImage) -> Void)?
     public var onError: ((String) -> Void)?
     public var onFinish: (() -> Void)?
+    /// Test override for overlay-local shortcuts; production loads persisted trigger settings.
+    internal var overlayShortcutSettingsOverride: TriggerSettings?
 
     /// Last AlmaSnap capture placement in CG global points, used to pin clipboard images at the original screenshot origin.
     public private(set) var lastCapturePlacement: CapturePlacement?
@@ -110,6 +112,7 @@ public final class OverlayController: NSObject {
         currentColor = .red
         lineWidthIndex = Self.defaultLineWidthIndex
         state = .selecting
+        let copyColorHotKey = (overlayShortcutSettingsOverride ?? TriggerSettings.load()).copyColorHotKey
 
         for d in displays {
             let panelFrame = appKitRect(fromCG: d.frameCG, primaryHeight: primaryHeight)
@@ -132,6 +135,7 @@ public final class OverlayController: NSObject {
             view.currentTool = currentTool
             view.currentColor = currentColor
             view.currentLineWidth = lineWidthCycle[lineWidthIndex] * d.effectiveScaleX
+            view.copyColorHotKey = copyColorHotKey
             panel.contentView = view
             wire(view: view)
             panels.append(panel)
@@ -403,7 +407,15 @@ public final class OverlayController: NSObject {
             case "s": saveResult(); return true
             default: break
             }
-        } else if flags.isEmpty && state == .locked {
+        }
+
+        let overlaySettings = overlayShortcutSettingsOverride ?? TriggerSettings.load()
+        if let combo = overlaySettings.copyColorHotKey, combo.matches(event) {
+            _ = copyCurrentPointerColor()
+            return true
+        }
+
+        if flags.isEmpty && state == .locked {
             switch chars {
             case "r": toggleTool(.rect); return true
             case "o": toggleTool(.ellipse); return true
@@ -418,6 +430,18 @@ public final class OverlayController: NSObject {
             }
         }
         return false
+    }
+
+    /// Copy the frozen screenshot pixel under the pointer as `#RRGGBB` and keep the overlay open.
+    @discardableResult
+    internal func copyCurrentPointerColor() -> String? {
+        let view = views.first(where: { $0.currentPointerHexColor() != nil }) ?? activeView
+        guard let view, let hex = view.currentPointerHexColor() else { return nil }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(hex, forType: .string)
+        view.showCopiedColorHint(hex)
+        return hex
     }
 
     // MARK: - Actions
@@ -616,6 +640,7 @@ public final class OverlayController: NSObject {
         views.removeAll()
         activeView = nil
         doc = AnnotationDocument()
+        overlayShortcutSettingsOverride = nil
         state = .idle
         NSCursor.arrow.set()
         let prevApp = previousFrontmostApp
