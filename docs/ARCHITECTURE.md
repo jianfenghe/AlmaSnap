@@ -20,6 +20,7 @@ Sources/AlmaSnapCore/            # 核心库（可被测试 @testable import）
   OverlayView.swift              # 单屏遮罩视图（窗口高亮、选区微调、放大镜、标注交互与编辑）
   ToolbarView.swift              # 浮动工具条
   Annotation.swift               # 标注模型（含序号 / 锥形箭头 / 命中测试）与纯函数渲染器
+  ClipboardPinHistory.swift      # 剪贴板贴图历史（内存只保留最近 3 条可贴图复制，按从新到旧回退）
   ExportService.swift            # 剪贴板读写（PNG + 惰性 TIFF）/ 原生 NSSavePanel 保存 PNG
   OCRService.swift               # Vision OCR 与独立子进程 Worker 调度
   PinWindow.swift                # 贴图浮窗（拖动、边角/滚轮等比缩放、悬停关闭）
@@ -55,7 +56,7 @@ scripts/setup_dev_signing.sh     # 生成本地 AlmaSnap Dev 签名身份，避�
    - 输出与退出：复制 / 保存 / 贴图 / OCR 后执行 `finish()` 关闭全部遮罩并恢复光标；保存面板点击取消时回到 `locked` 继续编辑；`Esc` / 右键 / 取消按钮执行 `cancel()`。
 2. **快捷路径（跳过遮罩）**
    - **全屏截图并复制**（`⌥⇧⌘A` / `almasnap://fullscreen`）：直接捕获主屏并写入剪贴板。
-   - **从剪贴板贴图**（`⌥⌘V` / `almasnap://pin`）：直接读取剪贴板中的图片或图片文件 URL，弹出置顶 `PinWindowController`，无需进入遮罩或申请录屏权限。`OverlayController` 记住最近一次截图的 CG 全局矩形与像素尺寸；剪贴板图片尺寸匹配时贴图回到该截图原点，否则贴在当前鼠标位置。
+   - **从剪贴板贴图**（`⌥⌘V` / `almasnap://pin`）：优先读取剪贴板中的图片或图片文件 URL；若没有图片但有文字，则把文字渲染成位图后弹出置顶 `PinWindowController`，无需进入遮罩或申请录屏权限。文字贴图复制时写回原文。主进程轮询系统剪贴板 `changeCount`，把可贴图的图片或文字记入内存历史（只保留最近 3 条）。连续触发时从最新一条向更早记录回退一遍；走完后后续触发只贴最近一次复制。出现新的复制后，下一次触发重新从最新一条开始回退。历史不落盘。`OverlayController` 记住最近一次截图的 CG 全局矩形与像素尺寸；剪贴板图片尺寸匹配时贴图回到该截图原点，否则贴在当前鼠标位置。
 
 ## 截图与常驻性能要点
 

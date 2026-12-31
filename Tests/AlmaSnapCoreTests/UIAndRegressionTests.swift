@@ -1939,7 +1939,7 @@ final class UIAndRegressionTests: XCTestCase {
     }
 
     @MainActor
-    func testPinFromPasteboardPinsImageOnlyAndExposesMenuItem() throws {
+    func testPinFromPasteboardPinsImageOrTextAndExposesMenuItem() throws {
         _ = NSApplication.shared
         let delegate = AlmaSnapAppDelegate()
         let menu = NSMenu()
@@ -1953,10 +1953,21 @@ final class UIAndRegressionTests: XCTestCase {
         let pb = NSPasteboard.withUniqueName()
         defer { pb.releaseGlobally() }
 
-        // Text-only pasteboard -> ignored (nil)
+        // Text-only pasteboard -> pin the clipboard text
         pb.clearContents()
         pb.setString("plain text", forType: .string)
-        XCTAssertNil(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        let textPinned = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { textPinned.close() }
+        XCTAssertTrue(textPinned.isVisible)
+        let textPinnedAgain = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { textPinnedAgain.close() }
+        XCTAssertEqual(
+            textPinnedAgain.pinnedTextForTesting,
+            "plain text",
+            "After history is exhausted, the next pin should show the newest copy again"
+        )
+        textPinned.copyImage()
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "plain text")
 
         // Image pasteboard -> pins into a floating PinWindowController
         let img = makeTopRedBottomBlueImage(width: 160, height: 120)
@@ -1974,6 +1985,8 @@ final class UIAndRegressionTests: XCTestCase {
             pixelWidth: 160,
             pixelHeight: 120
         )
+        pb.clearContents()
+        pb.setData(png, forType: .png)
         let placed = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
         defer { placed.close() }
         let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
@@ -1983,6 +1996,63 @@ final class UIAndRegressionTests: XCTestCase {
         let placedRect = try XCTUnwrap(PinWindowController.activeImageRectsCG(primaryHeight: primaryHeight)[placedID])
         XCTAssertEqual(placedRect.origin.x, 140, accuracy: 2)
         XCTAssertEqual(placedRect.origin.y, 90, accuracy: 2)
+    }
+
+    @MainActor
+    func testPinFromPasteboardWalksClipboardHistoryNewestFirst() throws {
+        _ = NSApplication.shared
+        let delegate = AlmaSnapAppDelegate()
+        let pb = NSPasteboard.withUniqueName()
+        defer { pb.releaseGlobally() }
+
+        let image1 = makeTopRedBottomBlueImage(width: 80, height: 60)
+        let image2 = makeTopRedBottomBlueImage(width: 120, height: 90)
+        let png1 = try XCTUnwrap(ExportService.pngData(image1))
+        let png2 = try XCTUnwrap(ExportService.pngData(image2))
+
+        pb.clearContents()
+        pb.setData(png1, forType: .png)
+        delegate.recordClipboardPinHistory(pb)
+
+        pb.clearContents()
+        pb.setData(png2, forType: .png)
+        delegate.recordClipboardPinHistory(pb)
+
+        pb.clearContents()
+        pb.setString("third copy text", forType: .string)
+        delegate.recordClipboardPinHistory(pb)
+
+        let textPin = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { textPin.close() }
+        XCTAssertEqual(textPin.pinnedTextForTesting, "third copy text")
+
+        let image2Pin = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { image2Pin.close() }
+        XCTAssertNil(image2Pin.pinnedTextForTesting)
+        XCTAssertEqual(image2Pin.pinnedPixelSizeForTesting.width, 120)
+        XCTAssertEqual(image2Pin.pinnedPixelSizeForTesting.height, 90)
+
+        let image1Pin = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { image1Pin.close() }
+        XCTAssertNil(image1Pin.pinnedTextForTesting)
+        XCTAssertEqual(image1Pin.pinnedPixelSizeForTesting.width, 80)
+        XCTAssertEqual(image1Pin.pinnedPixelSizeForTesting.height, 60)
+
+        let newestAgain = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { newestAgain.close() }
+        XCTAssertEqual(
+            newestAgain.pinnedTextForTesting,
+            "third copy text",
+            "After the oldest copy, the next pin should show the newest copy"
+        )
+
+        let newestOnly = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { newestOnly.close() }
+        XCTAssertEqual(
+            newestOnly.pinnedTextForTesting,
+            "third copy text",
+            "After one full history walk, later pins should stay on the newest copy"
+        )
     }
 
     @MainActor

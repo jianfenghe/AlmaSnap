@@ -23,6 +23,8 @@ All notable changes to AlmaSnap will be documented in this file.
 - **Single instance**: Launching AlmaSnap again activates the already running process instead of opening a second menu-bar instance.
 - **Transparent text editor**: The inline text box is transparent with no placeholder or border; the caret uses the selected annotation color at 80% opacity.
 - **Continuous text input**: After committing a text annotation, the next segment can be typed immediately without an extra click to regain focus.
+- **Pin clipboard text**: Pin from clipboard now shows clipboard text as a floating text pin when the pasteboard has no image.
+- **Clipboard pin history**: Successive pin-from-clipboard triggers walk recent copies from newest to oldest, so a later text copy can be pinned first and earlier screenshots can be pinned afterward. History is walked only once; after that, later triggers keep pinning the newest copy until a new copy arrives. Only the three most recent pin-able copies are kept.
 
 ## [v0.1.3] - 2026-12-21
 

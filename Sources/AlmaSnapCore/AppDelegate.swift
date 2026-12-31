@@ -18,6 +18,8 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
     private var capturingFullScreen = false
     private var isRecordingShortcut = false
     private var isShowingAlert = false
+    private var clipboardPinHistories: [String: ClipboardPinHistory] = [:]
+    private var clipboardHistoryTimer: Timer?
 
     internal var launchAtLogin: LaunchAtLoginControlling = SystemLaunchAtLoginController()
     internal var alertHandlerForTesting: ((String, String) -> Void)?
@@ -41,6 +43,7 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         setupMainMenu()
         setupStatusItem()
         applyTriggerSettings(openGuideIfMissingAccessibility: false)
+        startClipboardPinHistoryMonitor()
         SingleInstanceGuard.shared.startWatchingReopenRequests { [weak self] urls in
             self?.handleSingleInstanceHandoff(urls: urls)
         }
@@ -134,7 +137,7 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
     /// Support external triggers such as Raycast / BTT / Shortcuts via:
     /// - `almasnap://capture` (or `almasnap://region`)
     /// - `almasnap://fullscreen`
-    /// - `almasnap://pin` (pin current clipboard image)
+    /// - `almasnap://pin` (pin clipboard history, newest copy first)
     public func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard url.scheme?.lowercased() == "almasnap" else { continue }
@@ -526,10 +529,39 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         }
     }
 
-    /// Pin the current image on the system pasteboard directly into a floating PinWindow,
-    /// bypassing the screen-capture overlay (no Screen Recording permission needed).
+    /// Pin clipboard history into a floating PinWindow, newest copy first, then older copies.
+    /// Bypasses the screen-capture overlay (no Screen Recording permission needed).
     @objc public func pinFromClipboard() {
         _ = pinFromPasteboard(.general, beepOnEmpty: true)
+    }
+
+    internal func recordClipboardPinHistory(_ pasteboard: NSPasteboard = .general) {
+        clipboardPinHistory(for: pasteboard).observe(pasteboard)
+    }
+
+    private func clipboardPinHistory(for pasteboard: NSPasteboard) -> ClipboardPinHistory {
+        let key = pasteboard.name.rawValue
+        if let existing = clipboardPinHistories[key] {
+            return existing
+        }
+        let created = ClipboardPinHistory()
+        clipboardPinHistories[key] = created
+        return created
+    }
+
+    private func startClipboardPinHistoryMonitor() {
+        recordClipboardPinHistory(.general)
+        clipboardHistoryTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            self?.recordClipboardPinHistory(.general)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        clipboardHistoryTimer = timer
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        clipboardHistoryTimer?.invalidate()
+        clipboardHistoryTimer = nil
     }
 
     @discardableResult
@@ -540,17 +572,46 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         guard !isShowingAlert, !ExportService.isPresentingSavePanel, !OverlayController.shared.isActive else {
             return nil
         }
-        guard let image = ExportService.readImageFromPasteboard(pasteboard) else {
+        let history = clipboardPinHistory(for: pasteboard)
+        history.observe(pasteboard)
+        guard let item = history.popNext() else {
             if beepOnEmpty {
                 NSSound.beep()
             }
             return nil
         }
-
         let mouseLoc = NSEvent.mouseLocation
         let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
             ?? NSScreen.main?.frame.height
             ?? 1080
+        let previewScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLoc, $0.frame, false) })
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        let screenScale = previewScreen?.backingScaleFactor ?? 2
+
+        let image: CGImage
+        let pinnedText: String?
+        switch item.kind {
+        case .image(let pngData, _, _):
+            guard let clipboardImage = ExportService.imageFromEncodedData(pngData) else {
+                if beepOnEmpty {
+                    NSSound.beep()
+                }
+                return nil
+            }
+            image = clipboardImage
+            pinnedText = nil
+        case .text(let text):
+            guard let rendered = ExportService.imageFromPinnedText(text, scale: screenScale) else {
+                if beepOnEmpty {
+                    NSSound.beep()
+                }
+                return nil
+            }
+            image = rendered
+            pinnedText = text
+        }
+
         let mouseCG = CGPoint(x: mouseLoc.x, y: primaryHeight - mouseLoc.y)
         let remembered = OverlayController.shared.lastCapturePlacement
         let useRememberedOrigin = remembered.map { placement in
@@ -569,7 +630,7 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         let resolvedScreen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleAppKit = resolvedScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let visibleCG = cgRect(fromAppKit: visibleAppKit, primaryHeight: primaryHeight)
-        let screenScale = resolvedScreen?.backingScaleFactor ?? 2
+        let resolvedScale = resolvedScreen?.backingScaleFactor ?? screenScale
 
         let existingOrigins: [CGPoint] = Thread.isMainThread
             ? MainActor.assumeIsolated {
@@ -581,12 +642,17 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             pixelWidth: image.width,
             pixelHeight: image.height,
             screenVisibleFrameCG: visibleCG,
-            screenScale: screenScale,
+            screenScale: resolvedScale,
             existingOriginsCG: existingOrigins,
             preferredOriginCG: preferredOrigin
         )
 
-        let controller = PinWindowController(image: image, atScreenRect: rectCG, primaryHeight: primaryHeight)
+        let controller = PinWindowController(
+            image: image,
+            atScreenRect: rectCG,
+            primaryHeight: primaryHeight,
+            pinnedText: pinnedText
+        )
         controller.show()
         PinWindowController.retain(controller)
         return controller

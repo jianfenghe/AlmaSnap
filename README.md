@@ -21,7 +21,7 @@ A lightweight, native macOS menu-bar screenshot, annotation, pin-to-screen, and 
 - **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, or `⇧`, or disabled), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⌘V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).
 - **Smart Selection**: Hover over windows to highlight and click-to-capture, or drag freely. The selection crosshair shows an 8× pixel magnifier with HEX color and `x, y` coordinates, plus live pixel dimensions while dragging. Resize or drag locked selections via 8 handles.
 - **Rich Annotations & Editing**: Rectangles (`R`), Ellipses (`O`), Tapered Arrows (`A`) with draggable endpoints, Freehand Pen (`P`), Mosaic (`M`), Inline Text (`T`), and Auto-incrementing Numbered Steps (`N`). Move, resize, and re-edit text inline with full Undo/Redo (`⌘Z` / `⇧⌘Z`). Rectangle, ellipse, and pen share one toolbar picker; color and line width share one secondary popover.
-- **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu. Clipboard pins that match the last AlmaSnap capture reopen at that screenshot origin.
+- **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots, clipboard images, or clipboard text above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu. Clipboard image pins that match the last AlmaSnap capture reopen at that screenshot origin. Successive `⌥⌘V` triggers walk the three most recent copies from newest to oldest once; after that, later triggers keep pinning the newest copy.
 - **Local Vision OCR (`I`)**: Split-view window with interactive line overlays on the left and editable text on the right, executed inside an isolated `--ocr-worker` subprocess so model memory is reclaimed immediately after recognition.
 - **100% Local & Private**: No network requests, no telemetry, no cloud uploads. Everything stays on your Mac.
 
@@ -61,7 +61,7 @@ After launch, a viewfinder icon appears in the menu bar (no Dock icon). Only one
 |---|---|
 | Region Capture | **Double-tap `⌘`** (configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, `⇧`, or off) or **`⌥⇧A`** (customizable) |
 | Fullscreen Capture & Copy | **`⌥⇧⌘A`** (customizable) |
-| Pin Image from Clipboard | **`⌥⌘V`** (customizable) |
+| Pin Image or Text from Clipboard | **`⌥⌘V`** (customizable) |
 | Copy Pixel Color | **`S`** during capture (customizable) |
 | URL Schemes | `open almasnap://capture` / `almasnap://fullscreen` / `almasnap://pin` |
 | Tools | `R` (Rect) · `O` (Ellipse) · `A` (Arrow) · `P` (Pen) · `M` (Mosaic) · `T` (Text) · `N` (Step) |
