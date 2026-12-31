@@ -500,6 +500,11 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             defer { self.capturingFullScreen = false }
             do {
                 let primary = try await CaptureService.capturePrimaryDisplay()
+                OverlayController.shared.rememberCapturePlacement(
+                    rectCG: primary.frameCG,
+                    pixelWidth: primary.image.width,
+                    pixelHeight: primary.image.height
+                )
                 ExportService.copyToPasteboard(primary.image)
             } catch {
                 self.showAlert(title: "截图失败", message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
@@ -529,15 +534,28 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         }
 
         let mouseLoc = NSEvent.mouseLocation
-        let targetScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLoc, $0.frame, false) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
         let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? targetScreen?.frame.height
+            ?? NSScreen.main?.frame.height
             ?? 1080
-        let visibleAppKit = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let mouseCG = CGPoint(x: mouseLoc.x, y: primaryHeight - mouseLoc.y)
+        let remembered = OverlayController.shared.lastCapturePlacement
+        let useRememberedOrigin = remembered.map { placement in
+            placement.pixelWidth == image.width && placement.pixelHeight == image.height
+        } ?? false
+        let preferredOrigin = useRememberedOrigin ? remembered?.rectCG.origin : mouseCG
+
+        let targetScreen: NSScreen?
+        if useRememberedOrigin, let origin = preferredOrigin {
+            targetScreen = NSScreen.screens.first(where: { screen in
+                cgRect(fromAppKit: screen.frame, primaryHeight: primaryHeight).contains(origin)
+            }) ?? NSScreen.screens.first(where: { NSMouseInRect(mouseLoc, $0.frame, false) })
+        } else {
+            targetScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLoc, $0.frame, false) })
+        }
+        let resolvedScreen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first
+        let visibleAppKit = resolvedScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let visibleCG = cgRect(fromAppKit: visibleAppKit, primaryHeight: primaryHeight)
-        let screenScale = targetScreen?.backingScaleFactor ?? 2
+        let screenScale = resolvedScreen?.backingScaleFactor ?? 2
 
         let existingOrigins: [CGPoint] = Thread.isMainThread
             ? MainActor.assumeIsolated {
@@ -550,7 +568,8 @@ public final class AlmaSnapAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             pixelHeight: image.height,
             screenVisibleFrameCG: visibleCG,
             screenScale: screenScale,
-            existingOriginsCG: existingOrigins
+            existingOriginsCG: existingOrigins,
+            preferredOriginCG: preferredOrigin
         )
 
         let controller = PinWindowController(image: image, atScreenRect: rectCG, primaryHeight: primaryHeight)

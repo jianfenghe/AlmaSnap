@@ -316,9 +316,11 @@ final class AnnotationTests: XCTestCase {
         XCTAssertTrue(AnnotationRenderer.hitTestText(point: CGPoint(x: textBounds.midX, y: textBounds.midY), string: "Hello World", origin: textOrigin, fontSize: 24))
         XCTAssertFalse(AnnotationRenderer.hitTestText(point: CGPoint(x: 5, y: 5), string: "Hello World", origin: textOrigin, fontSize: 24))
 
-        // Mosaic is never hit-tested as editable
+        // Mosaic filled region is selectable
         let mosaic = Annotation.mosaic(rect: CGRect(x: 0, y: 0, width: 100, height: 100), blockSize: 16)
-        XCTAssertFalse(AnnotationRenderer.hitTest(annotation: mosaic, at: CGPoint(x: 50, y: 50)))
+        XCTAssertTrue(mosaic.isEditable)
+        XCTAssertTrue(AnnotationRenderer.hitTest(annotation: mosaic, at: CGPoint(x: 50, y: 50)))
+        XCTAssertFalse(AnnotationRenderer.hitTest(annotation: mosaic, at: CGPoint(x: 140, y: 140)))
 
         // Clamped translation keeps bbox inside canvas and gracefully handles oversized boxes
         let canvas = CGRect(x: 0, y: 0, width: 200, height: 150)

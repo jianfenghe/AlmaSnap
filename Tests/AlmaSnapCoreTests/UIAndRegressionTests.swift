@@ -295,6 +295,27 @@ final class UIAndRegressionTests: XCTestCase {
         XCTAssertEqual(confirmIndex, tips.count - 1)
         let confirm = buttons.first { $0.toolTip == "完成并复制 Enter" }
         XCTAssertEqual(confirm?.contentTintColor, .white)
+        XCTAssertFalse(tips.contains("复制 ⌘C / Enter"), "Copy icon duplicates the confirm checkmark and should be removed")
+        XCTAssertTrue(tips.contains("形状 (R / O / P)"))
+        XCTAssertTrue(tips.contains(where: { $0.hasPrefix("颜色") }))
+        XCTAssertFalse(tips.contains(where: { $0.hasPrefix("线宽") }))
+        XCTAssertFalse(tips.contains("矩形 (R)"))
+        XCTAssertFalse(tips.contains("椭圆 (O)"))
+        XCTAssertFalse(tips.contains("画笔 (P)"))
+    }
+
+    func testShapeToolDefaultsToRectAndRemembersLastSwitch() {
+        let suite = "AlmaSnapTests.ShapeTool.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(ToolbarView.loadLastShapeTool(defaults: defaults), .rect)
+        ToolbarView.saveLastShapeTool(.pen, defaults: defaults)
+        XCTAssertEqual(ToolbarView.loadLastShapeTool(defaults: defaults), .pen)
+        ToolbarView.saveLastShapeTool(.ellipse, defaults: defaults)
+        XCTAssertEqual(ToolbarView.loadLastShapeTool(defaults: defaults), .ellipse)
+        ToolbarView.saveLastShapeTool(.arrow, defaults: defaults)
+        XCTAssertEqual(ToolbarView.loadLastShapeTool(defaults: defaults), .ellipse)
     }
 
     func testOverlaySelectionSupportsResizeMoveWidenedBorderAndAnnotationShift() {
@@ -802,6 +823,79 @@ final class UIAndRegressionTests: XCTestCase {
         view.handleMouseUp(at: CGPoint(x: 180, y: 140))
         XCTAssertEqual(doc.items.count, 3)
         XCTAssertEqual(doc.items[0], .rect(r3, color: .red, lineWidth: 8))
+    }
+
+    func testMosaicCanBeSelectedMovedResizedAndDeselected() {
+        _ = NSApplication.shared
+        let img = makeTopRedBottomBlueImage(width: 400, height: 300)
+        let display = DisplayInfo(displayID: 1,
+                                  frameCG: CGRect(x: 0, y: 0, width: 400, height: 300),
+                                  pixelWidth: 400, pixelHeight: 300, scale: 1, image: img)
+        let view = OverlayView(display: display)
+
+        var doc = AnnotationDocument()
+        view.onAnnotationAdded = { ann in
+            doc.add(ann)
+            view.annotations = doc.items
+        }
+        view.onAnnotationUpdated = { idx, ann in
+            doc.update(at: idx, with: ann)
+            view.annotations = doc.items
+        }
+        view.onAnnotationRemoved = { idx in
+            doc.remove(at: idx)
+            view.annotations = doc.items
+        }
+
+        view.handleMouseDown(at: CGPoint(x: 50, y: 50))
+        view.handleMouseDragged(to: CGPoint(x: 350, y: 250))
+        view.handleMouseUp(at: CGPoint(x: 350, y: 250))
+
+        view.currentTool = .mosaic
+        view.handleMouseDown(at: CGPoint(x: 80, y: 80))
+        view.handleMouseDragged(to: CGPoint(x: 160, y: 140))
+        view.handleMouseUp(at: CGPoint(x: 160, y: 140))
+        XCTAssertEqual(doc.items.count, 1)
+        XCTAssertEqual(view.selectedAnnotationIndex, 0)
+        guard case let .mosaic(created, _) = doc.items[0] else { return XCTFail("Expected mosaic") }
+        XCTAssertEqual(created.origin.x, 30, accuracy: 1)
+        XCTAssertEqual(created.origin.y, 30, accuracy: 1)
+        XCTAssertEqual(created.width, 80, accuracy: 1)
+        XCTAssertEqual(created.height, 60, accuracy: 1)
+
+        // Mosaic tool stays active after drawing; the selected mosaic must still be draggable.
+        view.handleMouseDown(at: CGPoint(x: 120, y: 110))
+        view.handleMouseDragged(to: CGPoint(x: 140, y: 130))
+        view.handleMouseUp(at: CGPoint(x: 140, y: 130))
+        XCTAssertEqual(view.selectedAnnotationIndex, 0)
+        guard case let .mosaic(moved, _) = doc.items[0] else { return XCTFail("Expected moved mosaic") }
+        XCTAssertEqual(moved.origin.x, 50, accuracy: 1)
+        XCTAssertEqual(moved.origin.y, 50, accuracy: 1)
+
+        view.handleMouseDown(at: CGPoint(x: 180, y: 160))
+        view.handleMouseDragged(to: CGPoint(x: 200, y: 180))
+        view.handleMouseUp(at: CGPoint(x: 200, y: 180))
+        guard case let .mosaic(resized, _) = doc.items[0] else { return XCTFail("Expected resized mosaic") }
+        XCTAssertEqual(resized.width, 100, accuracy: 2)
+        XCTAssertEqual(resized.height, 80, accuracy: 2)
+
+        XCTAssertTrue(view.deleteSelectedAnnotationIfNeeded())
+        XCTAssertTrue(doc.items.isEmpty)
+        XCTAssertNil(view.selectedAnnotationIndex)
+
+        view.currentTool = .mosaic
+        view.handleMouseDown(at: CGPoint(x: 80, y: 80))
+        view.handleMouseDragged(to: CGPoint(x: 160, y: 140))
+        view.handleMouseUp(at: CGPoint(x: 160, y: 140))
+        XCTAssertEqual(view.selectedAnnotationIndex, 0)
+
+        view.handleMouseDown(at: CGPoint(x: 200, y: 200))
+        view.handleMouseUp(at: CGPoint(x: 200, y: 200))
+        XCTAssertNil(view.selectedAnnotationIndex, "Clicking empty selection space should clear mosaic focus")
+
+        view.handleMouseDown(at: CGPoint(x: 120, y: 110))
+        view.handleMouseUp(at: CGPoint(x: 120, y: 110))
+        XCTAssertEqual(view.selectedAnnotationIndex, 0, "Mosaic tool should still be able to select an existing mosaic")
     }
 
     @MainActor
@@ -1744,10 +1838,14 @@ final class UIAndRegressionTests: XCTestCase {
         view.handleMouseDragged(to: CGPoint(x: 120, y: 120))
         view.handleMouseUp(at: CGPoint(x: 120, y: 120))
         XCTAssertEqual(controller.state, .locked)
-        XCTAssertNil(view.currentTool)
+        XCTAssertEqual(view.currentTool, ToolbarView.loadLastShapeTool())
 
         XCTAssertTrue(controller.handleKey(keyR))
-        XCTAssertEqual(view.currentTool, .rect)
+        if ToolbarView.loadLastShapeTool() == .rect {
+            XCTAssertNil(view.currentTool, "Pressing R again should toggle the default rect tool off")
+        } else {
+            XCTAssertEqual(view.currentTool, .rect)
+        }
     }
 
     @MainActor
@@ -1780,6 +1878,21 @@ final class UIAndRegressionTests: XCTestCase {
         defer { pinned.close() }
         XCTAssertTrue(pinned.isVisible)
         XCTAssertFalse(pinned.isClosed)
+
+        OverlayController.shared.rememberCapturePlacement(
+            rectCG: CGRect(x: 140, y: 90, width: 80, height: 60),
+            pixelWidth: 160,
+            pixelHeight: 120
+        )
+        let placed = try XCTUnwrap(delegate.pinFromPasteboard(pb, beepOnEmpty: false))
+        defer { placed.close() }
+        let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.main?.frame.height
+            ?? 900
+        let placedID = try XCTUnwrap(placed.windowID)
+        let placedRect = try XCTUnwrap(PinWindowController.activeImageRectsCG(primaryHeight: primaryHeight)[placedID])
+        XCTAssertEqual(placedRect.origin.x, 140, accuracy: 2)
+        XCTAssertEqual(placedRect.origin.y, 90, accuracy: 2)
     }
 
     @MainActor

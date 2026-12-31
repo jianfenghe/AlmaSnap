@@ -32,6 +32,7 @@ Tests/e2e.sh                     # 桌面端到端 E2E 测试脚本
 Resources/Info.plist             # 应用元信息与 almasnap:// URL Scheme
 Resources/AppIcon.iconset/       # 应用图标源图集（打包时由 iconutil 生成 AppIcon.icns）
 scripts/build_app.sh             # Release 构建、打包 .app 与本地证书/ad-hoc 签名
+scripts/setup_dev_signing.sh     # 生成本地 AlmaSnap Dev 签名身份，避免重编后反复授权
 ```
 
 ## 坐标系统一约定（关键）
@@ -49,11 +50,11 @@ scripts/build_app.sh             # Release 构建、打包 .app 与本地证书/
 1. **屏幕捕获链路（`OverlayController`）**
    - `idle` → 全局热键 / 双击修饰键 / `almasnap://capture` → `capturing`（异步 `CaptureService.captureAllDisplays()`）→ 为每个显示器建立 `OverlayPanel` → `selecting`。
    - `selecting`：移动鼠标自动高亮悬停窗口（单击直接锁定整窗），或按住拖动自由框选；松开且宽高 ≥ `8×8` 点 → `locked`（弹出浮动工具栏）。
-   - `locked`：支持拖动选区或 8 点手柄微调选区（已有标注随选区对齐），以及 7 种标注工具的新建与二次编辑（移动、矩形/椭圆缩放、箭头端点拖拽、文字行内重编辑）。
+   - `locked`：支持拖动选区或 8 点手柄微调选区（已有标注随选区对齐），以及 7 种标注工具的新建与二次编辑（移动、矩形/椭圆/马赛克缩放、箭头端点拖拽、文字行内重编辑）。工具栏将矩形、椭圆、画笔收成一个形状入口，颜色与线宽收成一个二级面板。选区锁定后默认激活上次使用的形状工具。
    - 输出与退出：复制 / 保存 / 贴图 / OCR 后执行 `finish()` 关闭全部遮罩并恢复光标；保存面板点击取消时回到 `locked` 继续编辑；`Esc` / 右键 / 取消按钮执行 `cancel()`。
 2. **快捷路径（跳过遮罩）**
    - **全屏截图并复制**（`⌥⇧⌘A` / `almasnap://fullscreen`）：直接捕获主屏并写入剪贴板。
-   - **从剪贴板贴图**（`⌥⌘V` / `almasnap://pin`）：直接读取剪贴板中的图片或图片文件 URL，弹出置顶 `PinWindowController`，无需进入遮罩或申请录屏权限。
+   - **从剪贴板贴图**（`⌥⌘V` / `almasnap://pin`）：直接读取剪贴板中的图片或图片文件 URL，弹出置顶 `PinWindowController`，无需进入遮罩或申请录屏权限。`OverlayController` 记住最近一次截图的 CG 全局矩形与像素尺寸；剪贴板图片尺寸匹配时贴图回到该截图原点，否则贴在当前鼠标位置。
 
 ## 截图与常驻性能要点
 
@@ -66,7 +67,7 @@ scripts/build_app.sh             # Release 构建、打包 .app 与本地证书/
 ## 关键工程约束与已修复陷阱
 
 1. **导出图防垂直翻转**：`AnnotationRenderer.render(base:annotations:)` 必须无变换绘制 `base`，仅在绘制标注时做局部坐标系翻转（由 `testRenderDoesNotFlipBase` 守卫）。
-2. **马赛克采样源与层级**：在翻转的 `CGContext` 上调用 `makeImage()` 取快照不可靠，马赛克必须直接从渲染前的原始 `base` 快照采样。渲染时先画全部马赛克，再画矩形、椭圆、箭头、画笔、文字和序号，保证线框类标注始终位于马赛克之上。
+2. **马赛克采样源与层级**：在翻转的 `CGContext` 上调用 `makeImage()` 取快照不可靠，马赛克必须直接从渲染前的原始 `base` 快照采样。渲染时先画全部马赛克，再画矩形、椭圆、箭头、画笔、文字和序号，保证线框类标注始终位于马赛克之上。命中测试同样先检查上层标注，再检查马赛克填充区域。框选与选中马赛克时仅在交互层绘制当前颜色、透明度为 30% 的边框，导出图不包含该边框。马赛克工具激活时仍可命中并选中已有马赛克。
 3. **尺寸标签防遮挡**：选区锁定后隐藏尺寸标签（仅拖拽选区期间显示），且浮动工具栏下方空间不足时自动翻转至选区上方。
 4. **快捷键冲突规避**：贴图使用 `D` / `⌘D`、OCR 使用 `I`，避免与文字工具单键 `T` 冲突。
 5. **Swift 6 类型检查性能**：工具栏宽度等长算术表达式（如 `ToolbarView.estimatedWidth()`）应拆分为显式逐项累加，避免触发编译器类型检查超时。

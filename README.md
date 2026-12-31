@@ -20,8 +20,8 @@ A lightweight, native macOS menu-bar screenshot, annotation, pin-to-screen, and 
 
 - **Flexible Triggers**: Double-tap a modifier key (default **double-tap `⌘`**, configurable to any/left/right `⌘`, any/right `⌥`, `⌃`, or `⇧`, or disabled), customizable global hotkeys (`⌥⇧A` region capture, `⌥⇧⌘A` fullscreen capture, `⌥⌘V` pin image from clipboard), or URL schemes (`almasnap://capture`, `almasnap://fullscreen`, `almasnap://pin`).
 - **Smart Selection**: Hover over windows to highlight and click-to-capture, or drag freely with an 8× pixel magnifier, HEX color picker, and live pixel dimensions. Resize or drag locked selections via 8 handles.
-- **Rich Annotations & Editing**: Rectangles (`R`), Ellipses (`O`), Tapered Arrows (`A`) with draggable endpoints, Freehand Pen (`P`), Mosaic (`M`), Inline Text (`T`), and Auto-incrementing Numbered Steps (`N`). Move, resize, and re-edit text inline with full Undo/Redo (`⌘Z` / `⇧⌘Z`).
-- **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu.
+- **Rich Annotations & Editing**: Rectangles (`R`), Ellipses (`O`), Tapered Arrows (`A`) with draggable endpoints, Freehand Pen (`P`), Mosaic (`M`), Inline Text (`T`), and Auto-incrementing Numbered Steps (`N`). Move, resize, and re-edit text inline with full Undo/Redo (`⌘Z` / `⇧⌘Z`). Rectangle, ellipse, and pen share one toolbar picker; color and line width share one secondary popover.
+- **Pin & Zoom (`D` / `⌘D` / `⌥⌘V`)**: Float screenshots or clipboard images above all windows with proportional corner resizing, scroll/trackpad zoom, hover close button, and quick copy/save context menu. Clipboard pins that match the last AlmaSnap capture reopen at that screenshot origin.
 - **Local Vision OCR (`I`)**: Split-view window with interactive line overlays on the left and editable text on the right, executed inside an isolated `--ocr-worker` subprocess so model memory is reclaimed immediately after recognition.
 - **100% Local & Private**: No network requests, no telemetry, no cloud uploads. Everything stays on your Mac.
 
@@ -77,7 +77,7 @@ Text tool: click the selection to place an input box → type (standard `⌘C / 
 
 ## Troubleshooting
 
-- **Screen Recording permission stops working after rebuilding or updating**: macOS TCC binds permissions to the app's code-signing identity. Move `AlmaSnap.app` into `/Applications`, or configure a stable local signing certificate as described in [`CONTRIBUTING.md`](CONTRIBUTING.md), then re-grant permission.
+- **Screen Recording permission stops working after rebuilding or updating**: macOS TCC binds permissions to the app's code-signing identity. Move `AlmaSnap.app` into `/Applications`, or run `./scripts/setup_dev_signing.sh` once as described in [`CONTRIBUTING.md`](CONTRIBUTING.md), then re-grant permission.
 - **Menu bar icon is hidden by the notch**: Open `AlmaSnap.app` again to bring up the quick control panel directly.
 - **Gatekeeper blocks an unnotarized build**: Clear the quarantine attribute with `xattr -cr /Applications/AlmaSnap.app`.
 - **Hotkeys do not respond or conflict with other tools**: Customize them in the quick control panel, or check System Settings → Accessibility.

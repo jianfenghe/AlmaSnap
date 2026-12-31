@@ -51,6 +51,15 @@ public final class OverlayController: NSObject {
     public var onError: ((String) -> Void)?
     public var onFinish: (() -> Void)?
 
+    /// Last AlmaSnap capture placement in CG global points, used to pin clipboard images at the original screenshot origin.
+    public private(set) var lastCapturePlacement: CapturePlacement?
+
+    public struct CapturePlacement: Equatable {
+        public var rectCG: CGRect
+        public var pixelWidth: Int
+        public var pixelHeight: Int
+    }
+
     private override init() { super.init() }
 
     // MARK: - Start
@@ -173,6 +182,8 @@ public final class OverlayController: NSObject {
                 other.isOtherDisplayLocked = true
             }
             view.isOtherDisplayLocked = false
+            // Locking the selection activates the last shape tool so drawing starts immediately.
+            self.currentTool = ToolbarView.loadLastShapeTool()
             view.currentTool = self.currentTool
             view.currentColor = self.currentColor
             view.currentLineWidth = self.lineWidthCycle[self.lineWidthIndex] * view.display.effectiveScaleX
@@ -252,8 +263,8 @@ public final class OverlayController: NSObject {
         tb.onSelectColor = { [weak self] color in
             self?.selectColor(color)
         }
-        tb.onCycleWidth = { [weak self] in
-            self?.cycleLineWidth()
+        tb.onSelectLineWidth = { [weak self] index in
+            self?.selectLineWidth(index)
         }
         tb.onUndo = { [weak self] in self?.undo() }
         tb.onRedo = { [weak self] in self?.redo() }
@@ -291,13 +302,17 @@ public final class OverlayController: NSObject {
         toolbar?.setColor(color)
     }
 
-    private func cycleLineWidth() {
-        lineWidthIndex = (lineWidthIndex + 1) % lineWidthCycle.count
+    private func selectLineWidth(_ index: Int) {
+        let clamped = max(0, min(index, lineWidthCycle.count - 1))
+        guard clamped != lineWidthIndex else {
+            toolbar?.setLineWidthIndex(lineWidthIndex)
+            return
+        }
+        lineWidthIndex = clamped
         for v in views {
             v.currentLineWidth = lineWidthCycle[lineWidthIndex] * v.display.effectiveScaleX
         }
         toolbar?.setLineWidthIndex(lineWidthIndex)
-        NSSound(named: "Pop")?.play()
     }
 
     private func hideTextInputIfNeeded() {
@@ -438,9 +453,23 @@ public final class OverlayController: NSObject {
 
     public func copyResult() {
         guard let img = renderedFinalImage() else { return }
+        rememberCurrentCapture(image: img)
         // Dismiss overlay panels BEFORE pasteboard encoding so the UI closes instantaneously.
         finish()
         ExportService.copyToPasteboard(img)
+    }
+
+    internal func rememberCurrentCapture(image: CGImage) {
+        guard let v = activeView else { return }
+        lastCapturePlacement = CapturePlacement(
+            rectCG: v.lockedSelection.shifted(by: v.display.frameCG.origin),
+            pixelWidth: image.width,
+            pixelHeight: image.height
+        )
+    }
+
+    public func rememberCapturePlacement(rectCG: CGRect, pixelWidth: Int, pixelHeight: Int) {
+        lastCapturePlacement = CapturePlacement(rectCG: rectCG, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
     }
 
     private func lowerPanelsForModal() {
@@ -502,6 +531,7 @@ public final class OverlayController: NSObject {
         do {
             let savedURL = try ExportService.writeImageThrowing(img, to: destination.url, format: destination.format)
             ExportService.rememberSaveDirectory(savedURL.deletingLastPathComponent(), defaults: saveDefaults)
+            rememberCurrentCapture(image: img)
             isPresentingSavePanel = false
             finish()
             return savedURL
@@ -517,6 +547,7 @@ public final class OverlayController: NSObject {
     public func pinResult() {
         guard let img = renderedFinalImage(), let v = activeView else { return }
         let rectCG = v.lockedSelection.shifted(by: v.display.frameCG.origin)
+        rememberCurrentCapture(image: img)
         let savedPrimaryHeight = primaryHeight
         finish(restorePreviousApp: false)
         let controller = PinWindowController(image: img, atScreenRect: rectCG, primaryHeight: savedPrimaryHeight)

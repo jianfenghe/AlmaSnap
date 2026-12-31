@@ -9,8 +9,14 @@ All notable changes to AlmaSnap will be documented in this file.
 - **White confirm checkmark**: The confirm checkmark uses the same white tint as the other toolbar icons.
 - **Cancel placement**: The cancel `xmark` sits to the right of the OCR button and to the left of the trailing separator.
 - **Compact color picker**: The six inline color dots are collapsed into one current-color button that opens a secondary palette.
-- **Mosaic icon**: The mosaic tool uses a QR-style icon.
+- **Mosaic icon**: The mosaic tool uses a 3×3 grid square icon.
 - **Mosaic stacking**: Rectangles, ellipses, arrows, pen strokes, text, and step markers stay above mosaic redaction.
+- **Grouped shape tools**: Rectangle, ellipse, and pen share one toolbar button that opens a secondary picker.
+- **Combined color and width picker**: Color and line width share one secondary popover, split by a `|` divider.
+- **Removed duplicate copy icon**: The trailing checkmark remains the toolbar copy-and-finish action.
+- **Shape tool memory**: After the selection locks, the last rectangle, ellipse, or pen tool is selected automatically; the first use defaults to rectangle.
+- **Selectable mosaic**: Dragging a mosaic box shows a border immediately in the current color at 30% opacity; the mosaic tool can still select existing mosaics, which can be moved or resized, and the border disappears when it loses focus.
+- **Clipboard pin placement**: Pinning a clipboard image that matches the last AlmaSnap capture restores that screenshot origin; other images pin at the pointer.
 
 ## [v0.1.3] - 2026-12-21
 

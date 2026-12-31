@@ -75,6 +75,11 @@ public final class OverlayView: NSView {
             if currentTool == .step {
                 updateStepGhost()
             }
+            if let idx = selectedAnnotationIndex,
+               annotations.indices.contains(idx),
+               case .mosaic = annotations[idx] {
+                needsDisplay = true
+            }
         }
     }
     public var currentLineWidth: CGFloat = 8 { // image pixels
@@ -190,6 +195,23 @@ public final class OverlayView: NSView {
 
     private var canInteractWithAnnotations: Bool {
         currentTool != .mosaic
+    }
+
+    /// Mosaic tool can still select and drag existing mosaics without moving other annotations.
+    private func mosaicIndexForMosaicTool(at point: CGPoint) -> Int? {
+        guard currentTool == .mosaic else { return nil }
+        if let idx = selectedAnnotationIndex,
+           annotations.indices.contains(idx),
+           case .mosaic = annotations[idx],
+           hitTestSelectedAnnotationHandle(at: point) != nil {
+            return idx
+        }
+        guard let idx = hitTestEditableAnnotationIndex(at: point),
+              annotations.indices.contains(idx),
+              case .mosaic = annotations[idx] else {
+            return nil
+        }
+        return idx
     }
 
     private var selectionScaleX: CGFloat {
@@ -508,7 +530,7 @@ public final class OverlayView: NSView {
             return
         }
 
-        if canInteractWithAnnotations && !isTextEditing {
+        if (canInteractWithAnnotations || mosaicIndexForMosaicTool(at: point) != nil) && !isTextEditing {
             let newHover = hitTestSelectedAnnotationHandle(at: point)
             if newHover != hoveredAnnotationHandle {
                 hoveredAnnotationHandle = newHover
@@ -535,7 +557,8 @@ public final class OverlayView: NSView {
         }
         switch target {
         case .inside:
-            let hitEditable = canInteractWithAnnotations && hitTestEditableAnnotationIndex(at: point) != nil
+            let hitEditable = (canInteractWithAnnotations && hitTestEditableAnnotationIndex(at: point) != nil)
+                || mosaicIndexForMosaicTool(at: point) != nil
             lastHoveredEditableAnnotation = hitEditable
             if hitEditable {
                 NSCursor.openHand.set()
@@ -737,6 +760,14 @@ public final class OverlayView: NSView {
         // 3.5 Selected annotation handles / selection outline (interactive overlay only, never exported).
         if hasSel, isLocked, !isAdjustingSelection, !isTextEditing, let selected = activeSelectedAnnotation() {
             drawSelectedAnnotationOverlay(selected, in: ctx)
+        }
+
+        // Live mosaic box selection uses the current color border while dragging.
+        if hasSel, isLocked, !isAdjustingSelection, !isTextEditing,
+           editingAnnotationIndex == nil,
+           let live = liveAnnotation,
+           case .mosaic(let rect, _) = live {
+            drawMosaicLiveBorder(rect: viewRect(forSelectionPixelRect: rect), in: ctx)
         }
 
         // 4. Size badge while hovering a detected window, dragging initial selection, or adjusting locked selection.
@@ -953,9 +984,9 @@ public final class OverlayView: NSView {
         switch selected {
         case .arrow(let from, let to, _, _):
             return hitTestArrowHandle(from: from, to: to, at: viewPt).map { .arrow($0) }
-        case .rect(let r, _, _), .ellipse(let r, _, _):
+        case .rect(let r, _, _), .ellipse(let r, _, _), .mosaic(let r, _):
             return hitTestShapeHandle(for: r, at: viewPt).map { .shape($0) }
-        case .pen, .text, .step, .mosaic:
+        case .pen, .text, .step:
             return nil
         }
     }
@@ -964,9 +995,10 @@ public final class OverlayView: NSView {
         guard !lockedSelection.isEmpty else { return nil }
         let px = selectionPixelPoint(for: viewPt, clamped: false)
         let scale = selectionScaleX
+        // Non-mosaic annotations are drawn above mosaics, so hit-test them first.
         for idx in annotations.indices.reversed() {
             let ann = annotations[idx]
-            guard ann.isEditable else { continue }
+            guard ann.isEditable, !ann.isMosaic else { continue }
             switch ann {
             case .arrow(let from, let to, _, _):
                 if hitTestArrowHandle(from: from, to: to, at: viewPt) != nil {
@@ -989,6 +1021,13 @@ public final class OverlayView: NSView {
                 }
             case .mosaic:
                 continue
+            }
+        }
+        for idx in annotations.indices.reversed() {
+            let ann = annotations[idx]
+            guard case .mosaic = ann else { continue }
+            if AnnotationRenderer.hitTest(annotation: ann, at: px, tolerance: max(4, 4 * scale)) {
+                return idx
             }
         }
         return nil
@@ -1053,8 +1092,9 @@ public final class OverlayView: NSView {
             let bbox = AnnotationRenderer.stepBoundingRect(center: center, diameter: diameter)
             let vr = viewRect(forSelectionPixelRect: bbox).insetBy(dx: -3, dy: -3)
             drawDashedSelectionCircle(vr, in: ctx)
-        case .mosaic:
-            break
+        case .mosaic(let r, _):
+            let vr = viewRect(forSelectionPixelRect: r)
+            drawMosaicSelectionOverlay(rect: vr, in: ctx)
         }
     }
 
@@ -1076,6 +1116,30 @@ public final class OverlayView: NSView {
         ctx.setLineDash(phase: 0, lengths: [4, 3])
         ctx.strokeEllipse(in: rect)
         ctx.restoreGState()
+    }
+
+    private func drawMosaicLiveBorder(rect vr: CGRect, in ctx: CGContext) {
+        let border = RGBA(r: currentColor.r, g: currentColor.g, b: currentColor.b, a: currentColor.a * 0.3)
+        ctx.saveGState()
+        ctx.setStrokeColor(border.cgColor)
+        ctx.setLineWidth(2.0)
+        ctx.stroke(vr)
+        ctx.restoreGState()
+    }
+
+    private func drawMosaicSelectionOverlay(rect vr: CGRect, in ctx: CGContext) {
+        drawMosaicLiveBorder(rect: vr, in: ctx)
+
+        for (handle, pt) in shapeHandlePoints(for: vr) {
+            let isActive: Bool
+            switch annotationDragMode {
+            case .resizingShape(_, let h, _, _, _) where h == handle:
+                isActive = true
+            default:
+                isActive = (hoveredAnnotationHandle == .shape(handle))
+            }
+            drawCircularHandle(at: pt, active: isActive, in: ctx)
+        }
     }
 
     private func drawShapeSelectionOverlay(rect vr: CGRect, dashed: Bool, in ctx: CGContext) {
@@ -1254,7 +1318,7 @@ public final class OverlayView: NSView {
             }
 
             // Selected annotation handles take priority even when sitting on/slightly outside the selection edge.
-            if canInteractWithAnnotations,
+            if (canInteractWithAnnotations || mosaicIndexForMosaicTool(at: p) != nil),
                let handle = hitTestSelectedAnnotationHandle(at: p),
                let idx = selectedAnnotationIndex,
                annotations.indices.contains(idx) {
@@ -1296,6 +1360,13 @@ public final class OverlayView: NSView {
             // Single-click on an existing editable annotation selects & starts dragging it.
             if canInteractWithAnnotations,
                let idx = hitTestEditableAnnotationIndex(at: p) {
+                lockedDragMode = .annotating(startPoint: p)
+                beginExistingAnnotationDrag(index: idx, at: p)
+                updateCursor(at: p)
+                return
+            }
+
+            if let idx = mosaicIndexForMosaicTool(at: p) {
                 lockedDragMode = .annotating(startPoint: p)
                 beginExistingAnnotationDrag(index: idx, at: p)
                 updateCursor(at: p)
@@ -1576,7 +1647,8 @@ public final class OverlayView: NSView {
                 lineWidth: lw
             )
         case (.shape(let resizeHandle), .rect(let r, _, _)),
-             (.shape(let resizeHandle), .ellipse(let r, _, _)):
+             (.shape(let resizeHandle), .ellipse(let r, _, _)),
+             (.shape(let resizeHandle), .mosaic(let r, _)):
             annotationDragMode = .resizingShape(
                 index: idx,
                 handle: resizeHandle,
@@ -1733,6 +1805,8 @@ public final class OverlayView: NSView {
                 liveAnnotation = .rect(newRect, color: color, lineWidth: lw)
             case .ellipse(_, let color, let lw):
                 liveAnnotation = .ellipse(newRect, color: color, lineWidth: lw)
+            case .mosaic(_, let blockSize):
+                liveAnnotation = .mosaic(rect: newRect, blockSize: blockSize)
             default:
                 break
             }
