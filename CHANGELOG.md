@@ -21,6 +21,8 @@ All notable changes to AlmaSnap will be documented in this file.
 - **Copy pixel color shortcut**: During capture, `S` copies the current pixel HEX value; the shortcut is configurable in shortcut settings.
 - **Copy color hint**: The magnifier shows a small hint based on the current copy-color shortcut, such as `s 复制`.
 - **Single instance**: Launching AlmaSnap again activates the already running process instead of opening a second menu-bar instance.
+- **Transparent text editor**: The inline text box is transparent with no placeholder or border; the caret uses the selected annotation color at 80% opacity.
+- **Continuous text input**: After committing a text annotation, the next segment can be typed immediately without an extra click to regain focus.
 
 ## [v0.1.3] - 2026-12-21
 

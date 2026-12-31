@@ -74,7 +74,7 @@ After launch, a viewfinder icon appears in the menu bar (no Dock icon). Only one
 
 Menu bar items also include Launch at Login, Open Last Save Folder, Move to Applications, Permission Guide, and About AlmaSnap.
 
-Text tool: click the selection to place an input box → type (standard `⌘C / ⌘V / ⌘X / ⌘A / ⌘Z` shortcuts work) → `Enter` to commit, `Esc` to cancel.
+Text tool: click the selection to place an input box → type (standard `⌘C / ⌘V / ⌘X / ⌘A / ⌘Z` shortcuts work) → `Enter` to commit and continue with the next segment, `Esc` to cancel.
 
 ## Troubleshooting
 

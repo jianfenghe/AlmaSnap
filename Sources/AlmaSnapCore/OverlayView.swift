@@ -71,6 +71,7 @@ public final class OverlayView: NSView {
             if let tf = textField {
                 editingTextColor = currentColor
                 tf.textColor = currentColor.nsColor
+                applyTextFieldChrome(tf, color: currentColor)
             }
             if currentTool == .step {
                 updateStepGhost()
@@ -196,6 +197,7 @@ public final class OverlayView: NSView {
     private var editingTextIndex: Int?
     private var editingTextColor: RGBA?
     private var editingTextFontSize: CGFloat?
+    private var reopenTextInputAfterCommit = false
 
     private var canInteractWithAnnotations: Bool {
         currentTool != .mosaic
@@ -1371,16 +1373,8 @@ public final class OverlayView: NSView {
 
         if isLocked {
             if isTextEditing {
+                // Commit first, then keep handling this click so the next text can start immediately.
                 commitInlineTextIfNeeded()
-                guard let target = hitTestSelection(at: p), target.isResizeHandle else {
-                    updateCursor(at: p)
-                    return
-                }
-                mouseLoc = p
-                lockedDragMode = .resizing(handle: target, initialRect: lockedSelection, startPoint: p, didResize: false)
-                updateCursor(at: p)
-                needsDisplay = true
-                return
             }
 
             // Selected annotation handles take priority even when sitting on/slightly outside the selection edge.
@@ -2116,28 +2110,44 @@ public final class OverlayView: NSView {
 
     private func presentTextField(frame: NSRect, initialText: String, color: RGBA, fontSizePoints: CGFloat) {
         let tf = NSTextField(frame: frame)
-        tf.isBordered = true
-        tf.drawsBackground = true
-        tf.backgroundColor = NSColor(calibratedWhite: 1, alpha: 0.92)
+        tf.isBordered = false
+        tf.isBezeled = false
+        tf.drawsBackground = false
+        tf.backgroundColor = .clear
         tf.font = NSFont.systemFont(ofSize: fontSizePoints, weight: .semibold)
         tf.textColor = color.nsColor
         tf.stringValue = initialText
-        tf.placeholderString = "输入文字，回车确认"
+        tf.placeholderString = nil
         tf.focusRingType = .none
         tf.target = self
         tf.action = #selector(commitText(_:))
         tf.delegate = self
+        applyTextFieldChrome(tf, color: color)
         addSubview(tf)
         textField = tf
         window?.makeKey()
         window?.makeFirstResponder(tf)
+        applyTextFieldChrome(tf, color: color)
         updateStepGhost()
         needsDisplay = true
     }
 
+    /// Transparent inline editor whose caret uses the selected annotation color at 80% opacity.
+    private func applyTextFieldChrome(_ tf: NSTextField, color: RGBA) {
+        tf.wantsLayer = true
+        tf.layer?.backgroundColor = NSColor.clear.cgColor
+        tf.layer?.borderWidth = 0
+        tf.layer?.borderColor = nil
+        if let editor = (tf.currentEditor() ?? window?.fieldEditor(true, for: tf)) as? NSTextView {
+            editor.drawsBackground = false
+            editor.backgroundColor = .clear
+            editor.insertionPointColor = color.nsColor.withAlphaComponent(0.8)
+        }
+    }
+
     private func resizeTextFieldToFitContent(_ tf: NSTextField) {
         let font = tf.font ?? NSFont.systemFont(ofSize: 18, weight: .semibold)
-        let sample = tf.stringValue.isEmpty ? (tf.placeholderString ?? "") : tf.stringValue
+        let sample = tf.stringValue
         let measured = ceil((sample as NSString).size(withAttributes: [.font: font]).width)
         let maxAvailable = max(100, bounds.width - tf.frame.minX - 4)
         let targetW = max(min(240, maxAvailable), min(maxAvailable, measured + 36))
@@ -2153,6 +2163,12 @@ public final class OverlayView: NSView {
         let editIdx = editingTextIndex
         let fontSize = editingTextFontSize ?? (18 * selectionScaleY)
         let color = editingTextColor ?? currentColor
+        let enterCommit: Bool = {
+            guard let event = NSApp.currentEvent, event.type == .keyDown else { return false }
+            return event.keyCode == 36 || event.keyCode == 76
+        }()
+        let shouldReopen = (reopenTextInputAfterCommit || enterCommit) && editIdx == nil && !s.isEmpty && currentTool == .text
+        reopenTextInputAfterCommit = false
         cancelTextInput()
         if let editIdx {
             if s.isEmpty {
@@ -2171,7 +2187,17 @@ public final class OverlayView: NSView {
             if annotations.last == added {
                 selectedAnnotationIndex = annotations.count - 1
             }
+            if shouldReopen {
+                beginNextTextInput(afterOrigin: origin, fontSize: fontSize)
+            }
         }
+    }
+
+    private func beginNextTextInput(afterOrigin origin: CGPoint, fontSize: CGFloat) {
+        let viewOrigin = viewPoint(forSelectionPixel: origin)
+        let line = max(22, fontSize / max(0.001, selectionScaleY) + 6)
+        clearAnnotationSelectionState()
+        beginTextInput(at: CGPoint(x: viewOrigin.x, y: viewOrigin.y + line))
     }
 
     /// Commit any active inline text field before exporting or switching focus.
@@ -2192,6 +2218,7 @@ public final class OverlayView: NSView {
         editingTextFontSize = nil
         textEditBaseImage = nil
         textEditBaseIndex = nil
+        reopenTextInputAfterCommit = false
         window?.makeFirstResponder(self)
         updateStepGhost()
         needsDisplay = true
@@ -2225,6 +2252,9 @@ extension OverlayView: NSTextFieldDelegate {
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
             cancelTextInput()
             return true
+        }
+        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            reopenTextInputAfterCommit = true
         }
         return false
     }

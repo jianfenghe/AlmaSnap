@@ -623,8 +623,16 @@ final class UIAndRegressionTests: XCTestCase {
         view.currentColor = .blue
         view.handleMouseDown(at: CGPoint(x: 100, y: 100))
         XCTAssertTrue(view.isTextEditing)
+        XCTAssertEqual(view.textField?.drawsBackground, false)
+        XCTAssertEqual(view.textField?.isBordered, false)
+        XCTAssertNil(view.textField?.placeholderString)
+        XCTAssertEqual(view.textField?.layer?.borderWidth ?? 0, 0)
         view.textField?.stringValue = "Hello"
-        view.commitInlineTextIfNeeded()
+        // Clicking elsewhere while editing commits the current text and starts the next input immediately.
+        view.handleMouseDown(at: CGPoint(x: 180, y: 140))
+        XCTAssertEqual(doc.items.count, 1)
+        XCTAssertTrue(view.isTextEditing, "The same click should open the next text input")
+        view.cancelTextInput()
 
         XCTAssertEqual(doc.items.count, 1)
         XCTAssertEqual(view.selectedAnnotationIndex, 0)
